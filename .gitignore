@@ -25,3 +25,4 @@ dist-ssr
 
 # Generated reports
 scripts/fb-diff-report.md
+__pycache__/
