@@ -3,6 +3,8 @@
 Around the viewpoint the coarse map model is replaced by a detailed set: olive trees with branches and
 leaves, grass, stones and terrace walls. All of that is an artist's impression, there are no figures.
 
+Scanned rocks, ground, bark, grass and shrubs come from Poly Haven (polyhaven.com, CC0) and are downloaded once.
+
 Moonlight: Matthew sets the night at Passover, so the moon is close to full. Around 22:30 at
 the start of April it stands in the south-southeast, some 50 degrees high.
 
@@ -23,6 +25,7 @@ from shapely.ops import unary_union
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 city = importlib.import_module("render-map")
+kit = importlib.import_module("scene_kit")
 
 DRAFT = "--draft" in sys.argv
 SIZE = (800, 450) if DRAFT else (1920, 1080)
@@ -36,7 +39,7 @@ temple = city.P(*city.PLAN["temple"])
 sight = (temple - G) / np.linalg.norm(temple - G)
 EYE_XY = G - sight * 150 + np.array([sight[1], -sight[0]]) * 6
 EYE_UP = 24  # metres above the slope, enough to look over the porticoes into the courts
-AIM = np.array([*(temple - np.array([sight[1], -sight[0]]) * 20), 742 - city.BASE - 62])
+AIM = np.array([*(temple - np.array([sight[1], -sight[0]]) * 20), city.MOUNT_Z - 62])
 CENTRE, RADIUS = G + sight * 72, 300  # this circle gets the detailed set
 
 # The set can be rebuilt on a model that is still in memory
@@ -127,7 +130,8 @@ if "set-bump" not in bpy.data.materials["ground"]:
     vary = next(node for node in far.node_tree.nodes if node.type == "MAP_RANGE")
     vary.inputs["To Min"].default_value, vary.inputs["To Max"].default_value = .30, .78  # the map colours are too pale from the side
 rock = bumpy(city.material("set-rock", colour=(.27, .235, .175), random=.45), 5, .9)
-earth = bumpy(city.material("set-earth", attribute=True, noise=.16, noise_scale=3), 7, .7)
+earth = kit.worn("set-earth", bump=1.2, streaks=0, dirt=.3, per_block=False,
+                 scanned=(("dry_ground_rocks", 2.6, .95, .07), ("rocky_trail", 4.1, .55, .05)))
 city.add_mesh("set-ground", np.c_[px.ravel(), py.ravel(), ground.ravel()], quads, earth,
               tints=np.clip(colour[:-1, :-1].reshape(-1, 3), 0, 1), smooth=True)
 
@@ -148,7 +152,7 @@ def scatter(name, source, xy, scale, sink=0., tilt=0.):
 
 
 # --- Olive trees ------------------------------------------------------------------------------
-bark = bumpy(city.material("set-bark", colour=(.155, .125, .092), noise=.35, noise_scale=6), 14, 1)
+bark = kit.worn("set-bark", (.17, .14, .105), bump=1, streaks=0, dirt=.5, scanned=(("bark_brown_02", .9, .9, .05),))
 leaf = bpy.data.materials.new("set-leaf")
 leaf.use_nodes = True
 nodes, links = leaf.node_tree.nodes, leaf.node_tree.links
@@ -250,18 +254,17 @@ for k in range(5):
 print("olive trees", len(grove), "twigs", count)
 
 # --- Stones, terrace walls and grass ----------------------------------------------------------
-stones = []
-for k in range(4):
-    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=3, radius=.5)
-    s = bpy.context.object
-    s.name = f"set-stone-{k}"
+stones = [o for name, tint in (("namaqualand_boulder_02", (1.5, 1.32, 1.1)), ("namaqualand_boulder_03", (1.15, 1.05, .92)), ("boulder_01", (1.45, 1.3, 1.08)))
+          for o in kit.scans(name, .35, tint)][:3]
+for s in stones:  # to a width of one metre, so the sizes below are real sizes
     co = np.empty(len(s.data.vertices) * 3)
     s.data.vertices.foreach_get("co", co)
     co = co.reshape(-1, 3)
-    co = np.sign(co) * np.abs(co) ** .72 * (1 + .12 * sum(np.sin(co @ rng.normal(0, 5, 3) + rng.uniform(0, 6)) for _ in range(3)))[:, None] * [1, .8, .62]
+    co = (co - [*co[:, :2].mean(0), np.quantile(co[:, 2], .3)]) / np.ptp(co[:, :2], axis=0).max()
     s.data.vertices.foreach_set("co", co.ravel())
-    s.data.materials.append(rock)
-    stones.append(s)
+    s.data.update()
+    s.location, s.rotation_euler, s.scale = (0, 0, 0), (0, 0, 0), (1, 1, 1)
+    scene.collection.objects.link(s)
 spots = np.argwhere(wallness > 0)
 spots = spots[rng.random(len(spots)) < .34]
 wall_xy = np.c_[px[0, spots[:, 1]], py[spots[:, 0], 0]] + rng.uniform(-.15, .15, (len(spots), 2))
@@ -271,8 +274,8 @@ free = np.concatenate([is_free(wall_xy), is_free(loose)])
 everywhere = np.concatenate([wall_xy, loose])
 size = np.concatenate([rng.uniform(.28, .62, len(wall_xy)), np.clip(rng.lognormal(-2.0, .6, len(loose)), .05, 1.1)])
 everywhere, size = everywhere[free], size[free]
-kind = rng.integers(0, 4, len(everywhere))
-for k in range(4):
+kind = rng.integers(0, 3, len(everywhere))
+for k in range(3):
     scatter(f"set-stones-at-{k}", stones[k], everywhere[kind == k], size[kind == k], sink=.08, tilt=.25)
 
 # Low scrub on the open slopes
@@ -281,35 +284,24 @@ far = far[(np.hypot(*(far - CENTRE).T) < RADIUS - 5) & is_free(far)]
 patchy = map_coordinates(n1 + n2, [(far[:, 1] - py[0, 0]) / CELL, (far[:, 0] - px[0, 0]) / CELL], order=1)
 scrub_xy = far[(patchy + rng.normal(0, .9, len(far)) > .9) & (map_coordinates(trod, [(far[:, 1] - py[0, 0]) / CELL, (far[:, 0] - px[0, 0]) / CELL], order=1) < .2)]
 
-grass = bpy.data.materials.new("set-grass")
-grass.use_nodes = True
-shader = next(node for node in grass.node_tree.nodes if node.type == "BSDF_PRINCIPLED")
-shader.inputs["Base Color"].default_value, shader.inputs["Roughness"].default_value = (.12, .135, .045, 1), .6
 away = rng.uniform(0, 1, 120000) ** .6 * 130
 turn = rng.uniform(0, 2 * math.pi, len(away))
 tufts = EYE_XY + sight * 45 + np.c_[np.cos(turn), np.sin(turn)] * away[:, None]
 tufts = tufts[np.hypot(*(tufts - CENTRE).T) < RADIUS - 8]
 i, j = ((tufts[:, 1] - py[0, 0]) / CELL).astype(int).clip(0, N - 1), ((tufts[:, 0] - px[0, 0]) / CELL).astype(int).clip(0, N - 1)
 tufts = tufts[(trod[i, j] < .25) & (wallness[i, j] < .5) & (n2[i, j] + rng.normal(0, .8, len(i)) > -.5)]
-kind = rng.integers(0, 3, len(tufts))
-for k in range(3):
-    blades = 70
-    root = rng.normal(0, .16, (blades, 2))
-    lean, tall = rng.normal(0, .11, (blades, 2)) + root * .5, rng.uniform(.10, .34, (blades, 1))
-    side = rng.normal(0, 1, (blades, 2))
-    side *= .006 / np.linalg.norm(side, axis=1)[:, None]
-    quad = np.stack([np.c_[root - side, np.zeros(blades)], np.c_[root + side, np.zeros(blades)],
-                     np.c_[root + lean + side * .3, tall], np.c_[root + lean - side * .3, tall]], 1).reshape(-1, 3)
-    source = city.add_mesh(f"set-tuft-{k}", quad, np.arange(len(quad)).reshape(-1, 4), grass)
-    scatter(f"set-grass-at-{k}", source, tufts[kind == k], rng.uniform(.7, 1.6, (kind == k).sum()))
-
-bush_leaf = city.material("set-bush-leaf", colour=(.055, .066, .026), random=.4)
-for k in range(2):
-    c = rng.normal(0, 1, (900, 3)) * [.34, .34, .24] + [0, 0, .3]
-    u, v = rng.normal(0, .07, (2, 900, 3))
-    quad = np.stack([c - u, c + v, c + u, c - v], 1).reshape(-1, 3)
-    bush = city.add_mesh(f"set-bush-{k}", quad, np.arange(len(quad)).reshape(-1, 4), bush_leaf)
-    scatter(f"set-bushes-at-{k}", bush, scrub_xy[k::2], np.clip(rng.lognormal(-.25, .4, len(scrub_xy[k::2])), .3, 2))
+tufts_ = [o for o in kit.scans("grass_medium_01", .75, (1.2, 1.2, .75)) if "tiny" not in o.name] + kit.scans("grass_medium_02", .8, (1.35, 1.25, .9))
+kind = rng.integers(0, len(tufts_), len(tufts))
+for k, source in enumerate(tufts_):
+    scene.collection.objects.link(source)
+    source.location = (0, 0, 0)
+    scatter(f"set-grass-at-{k}", source, tufts[kind == k], rng.uniform(.8, 2.0, (kind == k).sum()), sink=.02, tilt=.08)
+bushes = kit.scans("searsia_burchellii", .7, (1.0, 1.0, .8)) + kit.scans("searsia_lucida", .7, (.92, .92, .78))[:5]
+for k, source in enumerate(bushes):
+    scene.collection.objects.link(source)
+    source.location = (0, 0, 0)
+    here = scrub_xy[k::len(bushes)]
+    scatter(f"set-bushes-at-{k}", source, here, np.clip(rng.lognormal(-.45, .35, len(here)), .3, 1.3), sink=.05, tilt=.05)
 
 # Farm buildings of the map model that stand inside the detailed set
 mesh = bpy.data.objects["houses"].data

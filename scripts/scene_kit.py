@@ -1,4 +1,4 @@
-"""Shared by the detailed scenes (render-praetorium.py, render-golgotha.py): scanned materials and models,
+"""Shared by the detailed scenes (render-gethsemane.py, render-praetorium.py, render-golgotha.py): scanned materials and models,
 Herodian masonry and the photographed sky. Scans come from Poly Haven (polyhaven.com, CC0) and are
 downloaded once to the temporary folder.
 """
@@ -112,6 +112,14 @@ def regrade(mat, saturation, tint):
         link.new(hsv.outputs[0], mix.inputs[6])
         for target in targets:
             link.new(mix.outputs[2], target)
+
+
+def scans(asset, saturation, colour):
+    found = {k: o for k, o in model(asset).items() if "geo" not in k and "UV" not in k}
+    for o in found.values():
+        for mat in o.data.materials:
+            regrade(mat, saturation, colour)
+    return list(found.values())
 
 
 def worn(name, colour=None, rough=(.7, .95), bump=1., dirt=.6, streaks=.35, grain=1., metallic=0., splash=0., scanned=(), per_block=True):

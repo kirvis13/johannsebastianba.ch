@@ -143,7 +143,7 @@ export default {
             golgotha: {
                 button: "Vue dans les ténèbres",
                 alt: "Un rocher de calcaire portant trois croix vides se dresse au-dessus d'une ancienne carrière, sous un ciel sombre et nuageux. Derrière, le mur de la ville et les tours d'Hérode.",
-                caption: "Vue depuis l'ancienne carrière vers le sud, entre la sixième et la neuvième heure (Matthieu 27:45). Matthieu ne dit pas ce qui causa l'obscurité ; les nuages sont notre choix. La position du rocher, du mur et des tours vient de notre modèle 3D. La hauteur et la forme du rocher sont une estimation : constructions et destructions ultérieures ont beaucoup modifié le lieu. La paroi est composée de scans de rochers d'autres lieux. Les croix vides, les plantes et les détails sont une évocation.",
+                caption: "Vue depuis l'ancienne carrière vers le sud, entre la sixième et la neuvième heure (Matthieu 27:45). Matthieu ne dit pas ce qui causa l'obscurité ; les nuages sont notre choix. La position du rocher, du mur et des tours vient de notre modèle 3D. La profondeur de la carrière suit des mesures prises sous l'église du Saint-Sépulcre. Le sommet et la forme du rocher sont une estimation : constructions et destructions ultérieures ont beaucoup modifié le lieu. La paroi est composée de scans de rochers d'autres lieux. Les croix vides, les plantes et les détails sont une évocation.",
                 labels: { golgotha: "Golgotha", wall: "Mur de la ville", towers: "Tours d'Hérode" },
             },
         },
@@ -160,7 +160,7 @@ export default {
             zone: "Marge d'erreur du lieu",
             excavated: "Rue mise au jour",
             assumed: "Rue supposée",
-            disclaimer: "Prototype. Toutes les positions sont des estimations, comparées à OpenStreetMap. La ville est notre propre modèle 3D. La rue à degrés et la rue longeant le mur du temple ont été mises au jour. Toutes les autres rues sont supposées, afin de pouvoir suivre le chemin. Murailles et monuments sont simplifiés ; maisons, champs et arbres sont une évocation. Le tracé de la deuxième muraille (en pointillé) est inconnu. Le relief est celui d'aujourd'hui, avec les constructions et les débris postérieurs.",
+            disclaimer: "Prototype. Toutes les positions sont des estimations, comparées à OpenStreetMap. La ville est notre propre modèle 3D. La rue à degrés et la rue longeant le mur du temple ont été mises au jour. Toutes les autres rues sont supposées, afin de pouvoir suivre le chemin. Murailles et monuments sont simplifiés ; maisons, champs et arbres sont une évocation. Le tracé de la deuxième muraille (en pointillé) est inconnu. Les altitudes de la Vieille Ville proviennent d'un levé de 1865, celles des environs de satellites. En bien des endroits, les rues de l'an 30 étaient plus basses, sous des mètres de débris postérieurs.",
         },
         sources_title: "Sources",
         sources: [
@@ -169,6 +169,9 @@ export default {
             "M. Serr et D. Vieweger, Golgotha: Is the Holy Sepulchre Church Authentic?, Biblical Archaeology Review (2016)",
             "S. Gibson et J. Tabor, New Excavations on Mount Zion (2019)",
             "H. Thurston, The Stations of the Cross (1906), sur Adrichem et le chemin de croix",
+            "Charles W. Wilson, Ordnance Survey of Jerusalem (levé de 1864-1865), Princeton University Library : altitudes de la Vieille Ville",
+            "H. Siegel, Die Modelle Conrad Schicks (thèse, Wuppertal 2024) : niveaux de la roche sous le Saint-Sépulcre",
+            "Copernicus DEM GLO-30 : altitudes des environs",
             "Matthäus Seutter, Jérusalem (Augsbourg, vers 1730), Library of Congress 2010587005",
         ],
         places: {

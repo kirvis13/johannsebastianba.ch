@@ -46,6 +46,7 @@ bpy.data.orphans_purge(do_recursive=True)
 if "praetorium" not in scene:
     shift_down("monuments", -112, 70, -145, 176, 500)
     shift_down("terrain", -100, 70, -140, 132, 6)
+    shift_down("houses", -5, 16, 60, 150, 500)  # plain blocks of the map model, right against the palace wall
     scene["praetorium"] = True
 for name in ("garden", "water"):
     bpy.data.objects[name].hide_render = True

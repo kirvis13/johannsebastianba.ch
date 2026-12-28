@@ -143,7 +143,7 @@ export default {
             golgotha: {
                 button: "Uitzicht in de duisternis",
                 alt: "Een rots van kalksteen met drie lege kruisen steekt uit boven een oude steengroeve, onder een donkere wolkenlucht. Daarachter de stadsmuur en de torens van Herodes.",
-                caption: "Uitzicht vanuit de oude steengroeve naar het zuiden, tussen het zesde en het negende uur (Mattheüs 27:45). Mattheüs vertelt niet waardoor het donker werd; de wolken zijn onze keuze. De ligging van rots, muur en torens komt uit ons 3D-model. De hoogte en vorm van de rots zijn een schatting: door latere bouw en verwoesting is de plek sterk veranderd. Het gesteente is opgebouwd uit scans van rotsen elders. De lege kruisen, planten en details zijn een impressie.",
+                caption: "Uitzicht vanuit de oude steengroeve naar het zuiden, tussen het zesde en het negende uur (Mattheüs 27:45). Mattheüs vertelt niet waardoor het donker werd; de wolken zijn onze keuze. De ligging van rots, muur en torens komt uit ons 3D-model. De diepte van de groeve volgt metingen onder de Heilig Grafkerk. De top en vorm van de rots zijn een schatting: door latere bouw en verwoesting is de plek sterk veranderd. Het gesteente is opgebouwd uit scans van rotsen elders. De lege kruisen, planten en details zijn een impressie.",
                 labels: { golgotha: "Golgotha", wall: "Stadsmuur", towers: "Torens van Herodes" },
             },
         },
@@ -160,7 +160,7 @@ export default {
             zone: "Foutmarge van de plek",
             excavated: "Opgegraven straat",
             assumed: "Aangenomen straat",
-            disclaimer: "Prototype. Alle posities zijn schattingen, vergeleken met OpenStreetMap. De stad is een eigen 3D-model. Opgegraven zijn de trappenstraat en de straat langs de tempelmuur. Alle andere straten zijn aangenomen, zodat de weg te volgen is. Muren en monumenten zijn vereenvoudigd; huizen, akkers en bomen zijn een impressie. Van de tweede muur (stippellijn) is het verloop onbekend. Het reliëf is dat van nu, met latere bebouwing en puin.",
+            disclaimer: "Prototype. Alle posities zijn schattingen, vergeleken met OpenStreetMap. De stad is een eigen 3D-model. Opgegraven zijn de trappenstraat en de straat langs de tempelmuur. Alle andere straten zijn aangenomen, zodat de weg te volgen is. Muren en monumenten zijn vereenvoudigd; huizen, akkers en bomen zijn een impressie. Van de tweede muur (stippellijn) is het verloop onbekend. De hoogtes in de Oude Stad komen van een meting uit 1865, die daarbuiten van satellieten. Het straatniveau van het jaar 30 lag op veel plekken lager: er ligt meters puin op.",
         },
         sources_title: "Bronnen",
         sources: [
@@ -169,6 +169,9 @@ export default {
             "M. Serr en D. Vieweger, Golgotha: Is the Holy Sepulchre Church Authentic?, Biblical Archaeology Review (2016)",
             "S. Gibson en J. Tabor, New Excavations on Mount Zion (2019)",
             "H. Thurston, The Stations of the Cross (1906), over Adrichem en de kruisweg",
+            "Charles W. Wilson, Ordnance Survey of Jerusalem (opgemeten 1864-1865), Princeton University Library: hoogtes van de Oude Stad",
+            "H. Siegel, Die Modelle Conrad Schicks (proefschrift, Wuppertal 2024): hoogtes van de rots onder de Heilig Grafkerk",
+            "Copernicus DEM GLO-30: hoogtes van de omgeving",
             "Matthäus Seutter, Jeruzalem (Augsburg, ca. 1730), Library of Congress 2010587005",
         ],
         places: {

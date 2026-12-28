@@ -12,6 +12,8 @@ downloaded once.
 Usage: pip install bpy rasterio scipy pillow shapely
        python3 scripts/render-golgotha.py [--draft]
 """
+import ctypes
+import gc
 import importlib
 import math
 import sys
@@ -27,7 +29,7 @@ from shapely.geometry import LineString, Point
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 city = importlib.import_module("render-map")
 kit = importlib.import_module("scene_kit")
-from scene_kit import LIMESTONE, Mesh, box, masonry, merlons, model, regrade, rng, scatter, shift_down, turned, worn  # noqa: E402
+from scene_kit import LIMESTONE, Mesh, box, masonry, merlons, rng, scans, scatter, shift_down, turned, worn  # noqa: E402
 
 DRAFT = "--draft" in sys.argv
 SIZE, SAMPLES = ((960, 540), 24) if DRAFT else ((1920, 1080), 96)
@@ -117,6 +119,21 @@ def sample(field, xy):
 def on_ground(xy):
     return np.c_[xy, sample(ground, xy)]
 
+def broken(mesh, x0, x1, y0, y1, z0, z1, tint, at, size):
+    """A bed of rock: a box whose sides and top are broken up into an irregular surface."""
+    xs, ys, zs = (np.linspace(a, b, max(2, round((b - a) / size)) + 1) for a, b in ((x0, x1), (y0, y1), (z0, z1)))
+    for a, b, spot in ((xs, zs, lambda u, v: (u, 0 * u + y0, v)), (xs[::-1], zs, lambda u, v: (u, 0 * u + y1, v)),
+                       (ys[::-1], zs, lambda u, v: (0 * u + x0, u, v)), (ys, zs, lambda u, v: (0 * u + x1, u, v)),
+                       (xs, ys, lambda u, v: (u, v, 0 * u + z1))):
+        u, v = np.meshgrid(a, b)
+        p = np.stack(spot(u, v), -1).reshape(-1, 3)
+        s, t = p[:, 0] + at[0] + 1.9 * p[:, 2], p[:, 1] + at[1] - 1.3 * p[:, 2]
+        p = p + np.stack([.11 * city.noise(s, t, 1.5, 60) + .06 * city.noise(s, t, .6, 61), .11 * city.noise(s, t, 1.5, 62) + .06 * city.noise(s, t, .6, 63),
+                          .07 * city.noise(s, t, 1.9, 64)], -1)
+        k = np.arange(len(p)).reshape(u.shape)
+        mesh.add(p, np.stack([k[:-1, :-1], k[:-1, 1:], k[1:, 1:], k[1:, :-1]], -1).reshape(-1, 4), tint)
+
+
 # The cut faces of the quarry: every block as a stack of limestone beds, just proud of the ground mesh
 cuts, GREY = Mesh(), np.array([.50, .435, .335])
 turn_, reach_ = np.array([[math.cos(city.CUT_TURN), math.sin(city.CUT_TURN)], [-math.sin(city.CUT_TURN), math.cos(city.CUT_TURN)]]), RADIUS + 15
@@ -134,10 +151,10 @@ for row_ in range(int((middle[1] - reach_) // city.CUT_WIDE), int((middle[1] + r
         lowest = max(top - 6, -13)
         while top > lowest:
             bed, skew = rng.uniform(.6, 1.7), rng.uniform(.36, .52, 2)
-            joints = np.r_[-3.75 - skew[0], np.sort(rng.uniform(-3, 3, rng.integers(0, 3))), 3.75 + skew[1]]
+            joints = np.r_[-3.75 - skew[0], np.sort(rng.uniform(-3, 3, rng.integers(0, 2))), 3.75 + skew[1]]
             for x0, x1 in zip(joints, joints[1:]):  # broken along natural joints, never quite in line
-                n, o = rng.uniform(.34, .56, 2) + .25 * (rng.random(2) < .2)
-                box(part, x0, x1 + .02, -2.6 - o, 2.6 + n, top - bed, top - rng.uniform(0, .07), GREY * shade * rng.normal(1, .07), rng.uniform(.05, .16))
+                n, o = rng.uniform(.40, .56, 2) + .25 * (rng.random(2) < .2)
+                broken(part, x0, x1 + .02, -2.6 - o, 2.6 + n, top - bed - .1, top - rng.uniform(0, .07), GREY * shade * rng.normal(1, .04), (bx, by), .5 if np.hypot(bx - G[0] - EYE[0], by - G[1] - EYE[1]) < 60 else 1.)
             top -= bed - .01
         turned(cuts, part, city.CUT_TURN, np.array([bx - G[0], by - G[1], 0]))
 cuts.build("cuts", worn("set-cuts", bump=1.5, streaks=.55, dirt=.8, splash=.3,
@@ -156,15 +173,17 @@ city.add_mesh("set-core", np.c_[cx.ravel(), cy.ravel(), cz.ravel()] + ORIGIN,
               tints=np.tile(ROCK, (turns * (rows - 1), 1)), smooth=True)
 
 
-def scans(asset, saturation, colour):
-    found = {k: o for k, o in model(asset).items() if "geo" not in k and "UV" not in k}
-    for o in found.values():
-        for mat in o.data.materials:
-            regrade(mat, saturation, colour)
-    return list(found.values())
-
-
 faces = [o for a, c in (("rock_face_01", (1.95, 1.74, 1.45)), ("rock_face_02", (1.9, 1.7, 1.45))) for o in scans(a, .42, c)]
+for o in faces:  # the scans are cut off straight: bend their borders back into the rock, so no seams show
+    co = np.empty(len(o.data.vertices) * 3)
+    o.data.vertices.foreach_get("co", co)
+    co = co.reshape(-1, 3)
+    low, high = co.min(0), co.max(0)
+    off = np.abs(co - (low + high) / 2) / ((high - low) / 2)
+    co[:, 1] += 2.0 * np.clip((off[:, 0] - .62) / .38, 0, 1) ** 2 + 1.0 * np.clip((off[:, 2] - .74) / .26, 0, 1) ** 2
+    o.data.vertices.foreach_set("co", co.ravel())
+    o.data.update()
+    print("scan", np.round(high - low, 1), len(co))
 blocks = [o for a, c in (("namaqualand_boulder_02", (2.1, 1.85, 1.55)), ("namaqualand_boulder_03", (1.5, 1.38, 1.2)), ("boulder_01", (2.0, 1.8, 1.5)))
           for o in scans(a, .35, c)]
 rubble = scans("sand_rocks_small_01", .7, (.80, .74, .64))[0]
@@ -224,6 +243,8 @@ for k in range(26):  # broken pieces against the foot
     xy = np.array([math.cos(a) * 9.5, math.sin(a) * 7.5]) * rng.uniform(1.42, 1.6)
     size = rng.uniform(.55, 1.15)
     place(blocks[rng.integers(3)], on_ground(xy[None])[0] - [0, 0, .3 * size], rng.uniform(0, 6.3), size, rng.normal(0, .25))
+for x, y, size in ((12.9, 9.2, 2.0), (14.3, 7.4, 1.7), (11.5, 10.6, 1.5), (13.6, 10.4, 1.0)):  # in front of the overhang on the left
+    place(blocks[int(size * 10) % 3], on_ground(np.array([[x, y]]))[0] - [0, 0, .25 * size], x * 3, size, .1)
 for k in range(34):  # fallen blocks and rubble at the foot
     a = rng.uniform(-.4, math.pi + .4)
     xy = np.array([math.cos(a) * 9.5, math.sin(a) * 7.5]) * rng.uniform(1.40, 1.9)
@@ -357,6 +378,11 @@ for (x, y, tall), heading in zip(((.2, 1.6, 4.0), (-4.1, .9, 3.5), (4.2, .7, 3.5
     wedge = np.arange(7) / 7 * 2 * math.pi + rng.uniform(0, 1)
     scatter(f"wedge-{x:.0f}", blocks[1], np.c_[x + np.cos(wedge) * .27, y + np.sin(wedge) * .27, np.full(7, top)], rng.uniform(.09, .16, 7), sink=.2, tilt=.3)
 wood.build("crosses", timber)
+
+for heavy in ("cuts", "wall", "trim", "part", "edges", "fx", "fy", "fz", "grown", "quads", "index", "tint", "cx", "cy", "cz", "ring", "debris", "foot_"):
+    globals().pop(heavy, None)  # Cycles needs the memory
+gc.collect()
+ctypes.CDLL("libc.so.6").malloc_trim(0)
 
 # --- Light and camera ---------------------------------------------------------------------------------
 azimuth, altitude = math.radians(238), math.radians(34)  # a dull glow where the afternoon sun is hidden

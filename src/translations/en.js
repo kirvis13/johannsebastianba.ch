@@ -143,7 +143,7 @@ export default {
             golgotha: {
                 button: "View in the darkness",
                 alt: "A limestone rock with three empty crosses rises above an old quarry under a dark, clouded sky. Behind it the city wall and the towers of Herod.",
-                caption: "View from the old quarry towards the south, between the sixth and the ninth hour (Matthew 27:45). Matthew does not say what caused the darkness; the clouds are our choice. The position of rock, wall and towers comes from our 3D model. The height and shape of the rock are an estimate: later building and destruction changed the site a great deal. The rock face is built from scans of rocks elsewhere. The empty crosses, plants and details are an impression.",
+                caption: "View from the old quarry towards the south, between the sixth and the ninth hour (Matthew 27:45). Matthew does not say what caused the darkness; the clouds are our choice. The position of rock, wall and towers comes from our 3D model. The depth of the quarry follows measurements under the Church of the Holy Sepulchre. The top and shape of the rock are an estimate: later building and destruction changed the site a great deal. The rock face is built from scans of rocks elsewhere. The empty crosses, plants and details are an impression.",
                 labels: { golgotha: "Golgotha", wall: "City wall", towers: "Towers of Herod" },
             },
         },
@@ -160,7 +160,7 @@ export default {
             zone: "Margin of error of the location",
             excavated: "Excavated street",
             assumed: "Assumed street",
-            disclaimer: "Prototype. All positions are estimates, compared with OpenStreetMap. The city is our own 3D model. The stepped street and the street along the temple wall have been excavated. All other streets are assumed, so that the way can be followed. Walls and monuments are simplified; houses, fields and trees are an impression. The course of the second wall (dashed) is unknown. The relief is that of today, including later buildings and debris.",
+            disclaimer: "Prototype. All positions are estimates, compared with OpenStreetMap. The city is our own 3D model. The stepped street and the street along the temple wall have been excavated. All other streets are assumed, so that the way can be followed. Walls and monuments are simplified; houses, fields and trees are an impression. The course of the second wall (dashed) is unknown. The heights in the Old City come from a survey of 1865, those outside it from satellites. In many places the streets of the year 30 lay lower, under metres of later debris.",
         },
         sources_title: "Sources",
         sources: [
@@ -169,6 +169,9 @@ export default {
             "M. Serr and D. Vieweger, Golgotha: Is the Holy Sepulchre Church Authentic?, Biblical Archaeology Review (2016)",
             "S. Gibson and J. Tabor, New Excavations on Mount Zion (2019)",
             "H. Thurston, The Stations of the Cross (1906), on Adrichem and the way of the cross",
+            "Charles W. Wilson, Ordnance Survey of Jerusalem (surveyed 1864-1865), Princeton University Library: heights of the Old City",
+            "H. Siegel, Die Modelle Conrad Schicks (dissertation, Wuppertal 2024): levels of the rock under the Holy Sepulchre",
+            "Copernicus DEM GLO-30: heights of the surroundings",
             "Matthäus Seutter, Jerusalem (Augsburg, c. 1730), Library of Congress 2010587005",
         ],
         places: {
