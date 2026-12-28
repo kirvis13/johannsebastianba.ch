@@ -1,6 +1,7 @@
 """Renders the rock of Golgotha for stop 11 of the /map page: the darkness of Matthew 27:45.
 
 Seen from the floor of the old quarry towards the south, with the city wall and the towers of Herod behind.
+The rock is the end of a tongue of land; to its east the quarry goes down in steps (sources: see render-map.py).
 The site, the height of the rock, the wall and the towers come from the city model of render-map.py and are
 estimates. The shape of the rock face, the plants and the three empty crosses are an artist's impression:
 the rock is dressed with scans of real rock faces from elsewhere. There are no figures.
@@ -73,11 +74,19 @@ def relief(x, y):
     return city.height((x + G[0]).ravel(), (y + G[1]).ravel()).reshape(x.shape) - ORIGIN[2]
 
 
-N, CELL = 1300, RADIUS * 2 / 1299
+N, CELL = 1050, RADIUS * 2 / 1049
 gx, gy = np.meshgrid(np.arange(N) * CELL - RADIUS, np.arange(N) * CELL - RADIUS)
 n1, n2, n3 = (city.noise(gx, gy, s, 40 + k) for k, s in enumerate((14, 4.5, 1.3)))
 spread = np.maximum(1, 1.55 / np.maximum(edge(gx, gy), .05))  # under the rock the quarry floor simply continues
 base = relief(gx * spread, gy * spread)
+
+
+def silted(x, y):
+    """1 on the quarry floor in front of the rock, where earth has covered the steps; 0 further away."""
+    return np.clip((34 - np.hypot(x - 5, y - 24)) / 9, 0, 1)
+
+
+base += (gaussian_filter(base, 2.6 / CELL) - base) * silted(gx, gy)
 steep = np.hypot(*np.gradient(gaussian_filter(base, 2), CELL))
 on_rock = np.clip((1.45 - edge(gx, gy)) / .15, 0, 1)
 bare = np.clip(steep * 1.6 - .5, 0, 1) * (1 - on_rock)
@@ -91,7 +100,7 @@ index = np.arange(N * N).reshape(N, N)
 quads = np.stack([index[:-1, :-1], index[:-1, 1:], index[1:, 1:], index[1:, :-1]], -1).reshape(-1, 4)
 city.add_mesh("set-ground", np.c_[gx.ravel(), gy.ravel(), ground.ravel()] + ORIGIN, quads, soil,
               tints=np.clip(tint[:-1, :-1].reshape(-1, 3), 0, 1), smooth=True)
-M = 700  # the slopes further away
+M = 500  # the slopes further away
 fx, fy = np.meshgrid(np.linspace(-FAR, FAR, M), np.linspace(-FAR, FAR, M))
 fz = relief(fx, fy) + .12 * city.noise(fx, fy, 6, 45) + .3 - 5 * (np.hypot(fx, fy) < RADIUS - 10)
 index = np.arange(M * M).reshape(M, M)
@@ -108,6 +117,31 @@ def sample(field, xy):
 def on_ground(xy):
     return np.c_[xy, sample(ground, xy)]
 
+# The cut faces of the quarry: every block as a stack of limestone beds, just proud of the ground mesh
+cuts, GREY = Mesh(), np.array([.50, .435, .335])
+turn_, reach_ = np.array([[math.cos(city.CUT_TURN), math.sin(city.CUT_TURN)], [-math.sin(city.CUT_TURN), math.cos(city.CUT_TURN)]]), RADIUS + 15
+middle = turn_ @ G
+for row_ in range(int((middle[1] - reach_) // city.CUT_WIDE), int((middle[1] + reach_) // city.CUT_WIDE) + 1):
+    for col_ in range(int((middle[0] - reach_) // city.CUT_LONG), int((middle[0] + reach_) // city.CUT_LONG) + 1):
+        bx, by, level_, bench = (float(v[0]) for v in city.quarry_block(np.array([float(row_)]), np.array([float(col_)])))
+        if not (city.qx0 < bx < city.qx1 and city.qy0 < by < city.qy1) or city.QUARRY_AREA.distance(Point(bx, by)) > 9 or by - G[1] > EYE[1] + 12 \
+                or silted(bx - G[0], by - G[1]) > .35:
+            continue
+        at = (np.array([[0, 0], [-3.6, -2.4], [3.6, -2.4], [3.6, 2.4], [-3.6, 2.4]]) @ turn_ + [bx, by])
+        hill = map_coordinates(city.hillside, [-at[:, 1] / city.STEP, at[:, 0] / city.STEP], order=1)
+        top = float((hill + level_ * np.minimum(bench - hill, 0)).min()) - ORIGIN[2] + .16
+        part, shade = Mesh(), rng.normal(1, .06)
+        lowest = max(top - 6, -13)
+        while top > lowest:
+            bed, skew = rng.uniform(.6, 1.7), rng.uniform(.36, .52, 2)
+            joints = np.r_[-3.75 - skew[0], np.sort(rng.uniform(-3, 3, rng.integers(0, 3))), 3.75 + skew[1]]
+            for x0, x1 in zip(joints, joints[1:]):  # broken along natural joints, never quite in line
+                n, o = rng.uniform(.34, .56, 2) + .25 * (rng.random(2) < .2)
+                box(part, x0, x1 + .02, -2.6 - o, 2.6 + n, top - bed, top - rng.uniform(0, .07), GREY * shade * rng.normal(1, .07), rng.uniform(.05, .16))
+            top -= bed - .01
+        turned(cuts, part, city.CUT_TURN, np.array([bx - G[0], by - G[1], 0]))
+cuts.build("cuts", worn("set-cuts", bump=1.5, streaks=.55, dirt=.8, splash=.3,
+                        scanned=(("rock_boulder_dry", 3.1, .7, .09), ("worn_rock_natural_01", 1.5, .7, .05))))
 
 # --- The rock: a rough core, dressed with scanned rock faces --------------------------------------
 turns, rows = 720, 180
@@ -168,9 +202,11 @@ def front(source):
 
 
 dressed, fronts = [], [front(o) for o in faces]
-for tier, (foot, count, size, lean, proud) in enumerate(((-.9, 21, 1.05, -.04, 2.3), (2.5, 18, .92, .08, .7), (5.0, 14, .78, .20, .4))):
+for tier, (foot, count, size, lean, proud) in enumerate(((-6.0, 21, 1.05, -.06, 2.5), (-.9, 21, 1.05, -.04, 2.3), (2.5, 18, .92, .08, .7), (5.0, 14, .78, .20, .4))):
     for k in range(count):
         a = (k + .5 * (tier % 2) + rng.uniform(-.15, .15)) / count * 2 * math.pi
+        if relief(np.cos([a]) * 14.2, np.sin([a]) * 11.2)[0] > foot + 1.7 * size:
+            continue  # the quarry floor or the tongue of land is higher here
         out = np.array([math.cos(a) * 9.5, math.sin(a) * 7.5]) * surface(a, foot + 2.2 * size)
         normal = math.atan2(math.sin(a) / 7.5, math.cos(a) / 9.5)
         source = faces[(k + tier) % 2]
@@ -183,6 +219,11 @@ for _ in range(26):  # broken ledges on top
     xy = np.array([math.cos(a) * 9.5, math.sin(a) * 7.5]) * r
     size = rng.uniform(.6, 1.15)
     place(blocks[rng.integers(3)], np.array([*xy, relief(*xy[:, None])[0] - .95 * size]), rng.uniform(0, 6.3), size, rng.normal(0, .15))
+for k in range(26):  # broken pieces against the foot
+    a = rng.uniform(-.7, math.pi + .3)
+    xy = np.array([math.cos(a) * 9.5, math.sin(a) * 7.5]) * rng.uniform(1.42, 1.6)
+    size = rng.uniform(.55, 1.15)
+    place(blocks[rng.integers(3)], on_ground(xy[None])[0] - [0, 0, .3 * size], rng.uniform(0, 6.3), size, rng.normal(0, .25))
 for k in range(34):  # fallen blocks and rubble at the foot
     a = rng.uniform(-.4, math.pi + .4)
     xy = np.array([math.cos(a) * 9.5, math.sin(a) * 7.5]) * rng.uniform(1.40, 1.9)
@@ -202,6 +243,15 @@ size = np.clip(rng.lognormal(-3.3, .7, len(loose)), .012, .22) * np.where(np.hyp
 kind = rng.integers(0, 2, len(loose))
 for k in range(2):
     scatter(f"stones-{k}", blocks[k + 1], on_ground(loose[kind == k]), size[kind == k], sink=.15, tilt=.3)
+
+foot_ = gaussian_filter(np.clip(steep, 0, 3), 1.1 / CELL)  # debris below the cut faces
+debris = rng.uniform(-60, 60, (60000, 2))
+debris = debris[(sample(foot_, debris) > rng.uniform(.25, 1.6, len(debris))) & (sample(steep, debris) < .4) & (edge(*debris.T) > 1.4)
+                & (np.hypot(*(debris - EYE).T) > 3)]
+size = np.clip(rng.lognormal(-2.3, .75, len(debris)), .03, .55)
+for k in range(3):
+    scatter(f"debris-{k}", blocks[k], on_ground(debris[k::3]), size[k::3], sink=.2, tilt=.4)
+print("debris", len(debris))
 
 tufts = [o for o in scans("grass_medium_01", .75, (1.35, 1.3, .8)) if "tiny" not in o.name]
 dry = scans("grass_medium_02", .8, (1.5, 1.35, 1.0))
@@ -228,6 +278,14 @@ kind = np.arange(len(spots)) % len(bushes)
 for k, source in enumerate(bushes):
     here = spots[kind == k]
     scatter(f"bush-{k}", source, on_ground(here), rng.uniform(.8, 1.25, len(here)), sink=.05, tilt=.05)
+# Low scrub on the open ground between the quarry and the wall
+open_ = rng.uniform(-190, 190, (5200, 2))
+open_ = open_[(np.hypot(*open_.T) > 60) & ~np.array([city.QUARRY_AREA.buffer(3).contains(Point(*(p + G))) for p in open_])]
+open_ = open_[city.noise(*open_.T, 21, 47) + .5 * city.noise(*open_.T, 7, 48) > -.1]
+kind = rng.integers(0, len(bushes), len(open_))
+for k, source in enumerate(bushes):
+    here = open_[kind == k]
+    scatter(f"scrub-{k}", source, np.c_[here, relief(*here.T) + .25], rng.uniform(.35, 1.0, len(here)), sink=.05, tilt=.05)
 print("grass and stones", len(loose), "bushes", len(spots))
 
 # --- City wall and the towers of Herod --------------------------------------------------------------
@@ -305,7 +363,7 @@ azimuth, altitude = math.radians(238), math.radians(34)  # a dull glow where the
 sun = city.sun
 sun.rotation_euler = (math.pi / 2 - altitude, 0, math.pi - azimuth)
 sun.data.energy, sun.data.angle, sun.data.color = 1.9, math.radians(9), (1, .84, .66)
-kit.photographed_sky("overcast_soil_puresky", azimuth, light=.42, backdrop=.20, quantile=.999, size="8k")
+kit.photographed_sky("overcast_soil_puresky", azimuth, light=.42, backdrop=.20, quantile=.999, size="4k" if DRAFT else "8k")
 camera = city.camera
 camera.data.type, camera.data.lens, camera.data.clip_start, camera.data.clip_end = "PERSP", LENS, .1, 9000
 camera.location = ORIGIN + on_ground(EYE[None])[0] + [0, 0, 1.65]

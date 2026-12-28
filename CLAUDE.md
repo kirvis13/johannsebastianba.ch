@@ -82,6 +82,7 @@ src/
 scripts/
 ├── prerender.js             # Post-build static HTML prerender + sitemap generation
 ├── render-map.py            # One-off: Blender (bpy) model of the city, renders images/map/{terrain,city,golgotha}.webp
+├── heights-1865.json        # Ground heights read from the Ordnance Survey of Jerusalem (1865), corrects the terrain in render-map.py
 ├── render-gethsemane.py     # One-off: scene image of Gethsemane by night (stop 3), reuses the model of render-map.py
 ├── render-golgotha.py       # One-off: scene image of Golgotha in darkness (stop 11), dressed with scanned rocks and plants
 ├── render-praetorium.py     # One-off: scene image of the square before Herod's palace (stops 8 and 9), Herodian masonry

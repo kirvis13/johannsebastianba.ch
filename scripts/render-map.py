@@ -1,7 +1,8 @@
 """Models Jerusalem around the year 30 and renders the images under the /map page.
 
 Orthographic, straight from above, so the SVG routes in PassionMap.jsx line up with the pixels.
-Terrain: Copernicus DEM GLO-30 (present-day surface, smoothed). Monuments: schematic volumes,
+Terrain: Copernicus DEM GLO-30 (present-day surface, smoothed), corrected in and around the Old City with the
+heights of the Ordnance Survey of 1865 (heights-1865.json). Neither is the ground of the year 30. Monuments: schematic volumes,
 position and wall course estimated. Houses, gardens and trees: random fill, an artist's impression.
 The second wall is deliberately not modelled: its course is unknown (the page draws it dashed).
 
@@ -23,6 +24,7 @@ import numpy as np
 import rasterio
 from PIL import Image, ImageDraw
 from rasterio.windows import from_bounds
+from scipy.interpolate import RBFInterpolator
 from scipy.ndimage import distance_transform_edt, gaussian_filter, map_coordinates
 from scipy.spatial import cKDTree
 from shapely.geometry import LineString, Point, Polygon
@@ -78,6 +80,18 @@ with rasterio.open(URL) as src:
 col, row = inverse * (gx / KX + WEST, gy / KY + NORTH)
 z = map_coordinates(gaussian_filter(dem, 0.9), [row - .5, col - .5], order=3, mode="nearest") - BASE
 z = gaussian_filter(z, 20 / STEP)
+# The satellite sees the roofs of the Old City. The survey of 1865 measured the streets, about 6 m lower:
+# apply the smoothed difference where there are measurements and let it fade out beyond them.
+SURVEY = np.array([[*P(lon, lat), feet * .3048 - BASE]
+                   for lon, lat, feet in json.loads((ROOT / "scripts/heights-1865.json").read_text())["points"]])
+missing = SURVEY[:, 2] - map_coordinates(z, [-SURVEY[:, 1] / STEP, SURVEY[:, 0] / STEP], order=1)
+coarse = np.c_[gx[::5, ::5].ravel(), gy[::5, ::5].ravel()]
+away = cKDTree(SURVEY[:, :2]).query(coarse)[0]
+fade = np.clip((330 - away) / 240, 0, 1)
+shift_ = np.zeros(len(coarse))
+shift_[fade > 0] = RBFInterpolator(SURVEY[:, :2] / 100, missing, smoothing=.5)(coarse[fade > 0] / 100).clip(missing.min(), missing.max())
+shift_ = (shift_ * fade * fade * (3 - 2 * fade)).reshape(gx[::5, ::5].shape)
+z += map_coordinates(shift_, [-gy / STEP / 5, gx / STEP / 5], order=1, mode="nearest")
 
 
 def fbm(shape, scales, seed):
@@ -97,7 +111,7 @@ def raster(polygon, shape, step):
 
 
 z += fbm(z.shape, [(14, .5), (6, .35)], 1) * .8
-MOUNT_Z = 742 - BASE
+MOUNT_Z = 738 - BASE  # the courtyard is at 736-741 m on the survey of 1865
 mount_mask = raster(MOUNT, z.shape, STEP)
 z[mount_mask] = np.minimum(z[mount_mask], MOUNT_Z - 4)
 for level, drop in ((PALACE, 0), (POOL, 6)):  # levelled palace terrace, excavated pool
@@ -105,9 +119,12 @@ for level, drop in ((PALACE, 0), (POOL, 6)):  # levelled palace terrace, excavat
     z[area] = np.median(z[area]) - drop
 
 
-# Old quarry: rectangular cuts going down in steps, with the rock of Golgotha left standing in the middle.
-# That rock is what the excavations point to; its size, and the depth of the quarry, are estimates.
-QUARRY_DEPTH, ROCK_RISE, BED = 5, 9.5, 1.45  # metres; BED = thickness of the limestone layers in the rock
+# Old quarry: rectangular cuts going down in steps, with the rock of Golgotha left standing in it as the end of
+# a tongue of land from the south-west. Measured (H. Siegel, dissertation Wuppertal, on the Holy Sepulchre): the
+# rock under the rotunda just below 753.8 m, some 7 m lower east of Calvary, 739-740 m in the shaft and the cistern
+# further east. The outline of the quarry, the top of the rock and everything in between are estimates.
+QUARRY_FLOOR = ((-30, -22, 14, 30, 55), (753.6, 753.6, 747, 744, 739.5))  # metres to the south-east of the rock: height
+ROCK_TOP, TONGUE_TOP, BED = 760 - BASE, 757 - BASE, 1.45  # BED = thickness of the limestone layers in the rock
 qx0, qy0, qx1, qy1 = QUARRY_AREA.buffer(22).bounds
 lattice = np.random.default_rng(33).normal(size=(64, 64))
 dug = np.array([[QUARRY_AREA.exterior.distance(Point(x, y)) * (1 if QUARRY_AREA.contains(Point(x, y)) else -1)
@@ -119,39 +136,56 @@ def noise(x, y, scale, seed):
     return map_coordinates(lattice, [y / scale + 7.3 * seed, x / scale + 11.9 * seed], order=3, mode="grid-wrap")
 
 
+CUT_LONG, CUT_WIDE, CUT_TURN = 7.5, 5.2, math.radians(-13)  # the quarry was cut in blocks: size and direction
+
+
+def quarry_block(row_, col_):
+    """One block of the quarry: its middle, how far it was dug out (0 to 1) and down to what height."""
+    chance = lattice[row_.astype(int) % 64, col_.astype(int) % 64]
+    cu, cv = (col_ + .5) * CUT_LONG - lattice[row_.astype(int) % 64, 5] * 3, (row_ + .5) * CUT_WIDE
+    bx, by = cu * math.cos(CUT_TURN) - cv * math.sin(CUT_TURN), cu * math.sin(CUT_TURN) + cv * math.cos(CUT_TURN)
+    inside = map_coordinates(dug, [(by - qy0) / 2, (bx - qx0) / 2], order=1, mode="nearest")
+    across = (bx - GOLGOTHA[0]) * math.cos(math.radians(30)) - (by - GOLGOTHA[1]) * math.sin(math.radians(30))
+    bench = np.round((np.interp(across, *QUARRY_FLOOR) + .3 * chance) / 1.1) * 1.1 - BASE + .12 * chance
+    return bx, by, np.clip(np.round((inside + 2.5 * chance) / 4), 0, 4) / 4, bench
+
+
 def quarry_relief(x, y):
     """Height of the quarry and the rock relative to the original hillside, 0 outside the quarry."""
     x, y = np.asarray(x, float), np.asarray(y, float)
     out = np.zeros(x.shape)
     near_ = (x > qx0) & (x < qx1) & (y > qy0) & (y < qy1)
     x, y = x[near_], y[near_]
-    wx, wy = x + .45 * noise(x, y, 2.6, 1) + .12 * noise(x, y, .8, 2), y + .45 * noise(x, y, 2.6, 3) + .12 * noise(x, y, .8, 4)
-    a = math.radians(-13)
-    u_, v_ = wx * math.cos(a) + wy * math.sin(a), -wx * math.sin(a) + wy * math.cos(a)
-    row_ = np.floor(v_ / 5.2)
-    shift = lattice[row_.astype(int) % 64, 5] * 3
-    col_ = np.floor((u_ + shift) / 7.5)
-    chance = lattice[row_.astype(int) % 64, col_.astype(int) % 64]
-    cu, cv = (col_ + .5) * 7.5 - shift, (row_ + .5) * 5.2
-    bx, by = cu * math.cos(a) - cv * math.sin(a), cu * math.sin(a) + cv * math.cos(a)
-    inside = map_coordinates(dug, [(by - qy0) / 2, (bx - qx0) / 2], order=1, mode="nearest")
-    level = np.clip(np.round((inside + 2.5 * chance) / 5), 0, 3) / 3
-    cut = -QUARRY_DEPTH * level + (.22 * chance + .25 * noise(x, y, 9, 5)) * (level > 0)
-    # The rock: steep to the north and east, a rough ramp on the south-west side
+    wx, wy = x + .16 * noise(x, y, 2.6, 1), y + .16 * noise(x, y, 2.6, 3)
+    u_, v_ = wx * math.cos(CUT_TURN) + wy * math.sin(CUT_TURN), -wx * math.sin(CUT_TURN) + wy * math.cos(CUT_TURN)
+    row_ = np.floor(v_ / CUT_WIDE)
+    _, _, level, bench = quarry_block(row_, np.floor((u_ + lattice[row_.astype(int) % 64, 5] * 3) / CUT_LONG))
+    ground_ = map_coordinates(hillside, [-y / STEP, x / STEP], order=1, mode="nearest")
+    cut = ground_ + level * np.minimum(bench - ground_, 0) + .25 * noise(x, y, 9, 5) * (level > 0)
+    # The rock: steep to the north and east, on the south-west side joined to the land outside the quarry
     dx, dy = x - GOLGOTHA[0], y - GOLGOTHA[1]
-    angle = np.arctan2(dy, dx)
-    ramp = np.clip(np.cos(angle - math.radians(215)), 0, 1) ** 3
-    edge = np.hypot(dx / 9.5, dy / 7.5) * (1 + .13 * noise(x, y, 5, 6) + .05 * noise(x, y, 1.7, 7))
-    rise = np.clip((1.28 - edge) / (.52 + .75 * ramp), 0, 1) ** .75 * ROCK_RISE
-    band_ = rise / BED + .22 * noise(x, y, 6, 8)
-    layered = (np.floor(band_) + np.clip((band_ % 1 - .55) / .45, 0, 1)) * BED
-    rock_ = np.where(rise > .05, .3 * rise + .7 * np.clip(layered, 0, None) + .30 * noise(x, y, 2.2, 9) + .13 * noise(x, y, .7, 10), 0)
-    out[near_] = cut + np.clip(rock_, 0, None) * np.clip(rise / .6, 0, 1)
+    rough = 1 + .13 * noise(x, y, 5, 6) + .05 * noise(x, y, 1.7, 7)
+    knob = np.clip((1.30 - np.hypot(dx / 9.5, dy / 7.5) * rough) / .62, 0, 1) ** .75
+    heading = math.radians(218)
+    along, beside = dx * math.cos(heading) + dy * math.sin(heading), -dx * math.sin(heading) + dy * math.cos(heading)
+    reach = np.clip(along, 0, None)
+    beside = beside + (5 * np.sin(reach / 19) + 7 * noise(x, y, 31, 11)) * np.clip(reach / 25, 0, 1)
+    wide = 6 + .13 * reach + 3.5 * noise(x, y, 23, 13) * np.clip(reach / 20, 0, 1)
+    ridge = np.clip((1.45 - np.abs(beside) / np.clip(wide, 4.5, None) * rough) / .75, 0, 1) ** .75 * (along > 0)
+    crest = TONGUE_TOP + np.clip(reach - 45, 0, None) * .06 + 1.1 * noise(x, y, 13, 12)
+    deep = 747 - BASE - 1
+    for shape_, top_ in ((ridge, crest), (knob, ROCK_TOP)):
+        rise = shape_ * (top_ - deep)
+        band_ = rise / BED + .22 * noise(x, y, 6, 8)
+        layered = (np.floor(band_) + np.clip((band_ % 1 - .55) / .45, 0, 1)) * BED
+        rock_ = deep + .3 * rise + .7 * np.clip(layered, 0, None) + .30 * noise(x, y, 2.2, 9) + .13 * noise(x, y, .7, 10)
+        cut = np.where((rise > .05) & (level > 0), np.maximum(cut, rock_), cut)
+    out[near_] = cut - ground_
     return out
 
 
 hillside = z.copy()
-z[raster(QUARRY_AREA.buffer(6).exterior.coords, z.shape, STEP)] -= QUARRY_DEPTH + 4  # hidden below the finer quarry mesh
+z[raster(QUARRY_AREA.buffer(6).exterior.coords, z.shape, STEP)] = 733 - BASE  # hidden below the finer quarry mesh
 
 
 def height(x, y):
