@@ -127,6 +127,14 @@ export default {
         toggle_tradition: "Later tradition",
         toggle_evidence: "Which streets are real?",
         toggle_bach: "Jerusalem in Bach's day",
+        scene_views: {
+            gethsemane: {
+                button: "View by night",
+                alt: "Moonlit view from the Mount of Olives over the olive trees of Gethsemane and the Kidron Valley, with the temple on the far side.",
+                caption: "View from the Mount of Olives, around half past ten in the evening. At Passover the moon is almost full: here it stands in the south, out of frame to the left. On the altar burns the fire that was never allowed to go out (Leviticus 6). The layout comes from our 3D model. Trees, terraces, lamps and the details of the buildings are an impression.",
+                labels: { stoa: "Royal Stoa", city: "Upper City", temple: "Temple", antonia: "Antonia Fortress", kidron: "Kidron Valley", garden: "Gethsemane" },
+            },
+        },
         tradition_label: "Later tradition",
         certainty: {
             medium: "Location: fairly certain",

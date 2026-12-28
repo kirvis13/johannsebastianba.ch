@@ -127,6 +127,14 @@ export default {
         toggle_tradition: "Latere traditie",
         toggle_evidence: "Welke straten zijn echt?",
         toggle_bach: "Jeruzalem in Bachs tijd",
+        scene_views: {
+            gethsemane: {
+                button: "Uitzicht bij nacht",
+                alt: "Uitzicht bij maanlicht vanaf de Olijfberg over de olijfbomen van Gethsemane en het Kidrondal, met de tempel aan de overkant.",
+                caption: "Uitzicht vanaf de Olijfberg, rond half elf in de avond. Met Pesach is het bijna volle maan: die staat hier in het zuiden, links buiten beeld. Op het altaar brandt het vuur dat nooit mocht uitgaan (Leviticus 6). De ligging komt uit ons 3D-model. Bomen, terrassen, lampjes en de details van de gebouwen zijn een impressie.",
+                labels: { stoa: "Koninklijke zuilenhal", city: "Bovenstad", temple: "Tempel", antonia: "Antoniaburcht", kidron: "Kidrondal", garden: "Gethsemane" },
+            },
+        },
         tradition_label: "Latere traditie",
         certainty: {
             medium: "Plek: redelijk zeker",

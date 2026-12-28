@@ -5,7 +5,9 @@ import { useLanguage } from '../context/LanguageContext';
 import SEO from '../components/SEO';
 import PassionMap from '../components/PassionMap';
 import BachMap from '../components/BachMap';
+import SceneView from '../components/SceneView';
 import { PLACES, ROUTES, STOPS } from '../data/passionMap';
+import { SCENE_VIEWS } from '../data/sceneViews';
 import { BACH_PLACES } from '../data/bachMap';
 import { SITE_URL } from '../config/project';
 import { formatText } from '../utils/textFormatter';
@@ -25,12 +27,16 @@ const MapPage = ({ chapters: indexChapters = [] }) => {
     const [showEvidence, setShowEvidence] = useState(false);
     const [showOverview, setShowOverview] = useState(false);
     const [showBachView, setShowBachView] = useState(false);
+    const [showSceneView, setShowSceneView] = useState(false);
 
     const [bachIndex, setBachIndex] = useState(null); // null = whole map
 
     const stop = STOPS.find((s) => String(s.id) === searchParams.get('scene')) || STOPS[0];
     const story = t('story_page.chapters').find((c) => c.id === stop.id);
     const text = t('map_page.stops')[stop.id - 1];
+    const sceneText = stop.sceneView && t(`map_page.scene_views.${stop.sceneView}`);
+    const inScene = Boolean(showSceneView && stop.sceneView && !showBachView);
+    const onMap = !showBachView && !inScene;
     const legend = t('map_page.legend');
     const certainty = PLACES[stop.place].certainty;
     const listenChapter = indexChapters.find((c) => c.id === story.listen_link);
@@ -38,6 +44,7 @@ const MapPage = ({ chapters: indexChapters = [] }) => {
     const goTo = (id) => {
         if (id < 1 || id > STOPS.length) return;
         setShowOverview(false);
+        setShowSceneView(false);
         setShowBachView(false);
         setSearchParams({ scene: String(id) }, { replace: true });
     };
@@ -93,13 +100,16 @@ const MapPage = ({ chapters: indexChapters = [] }) => {
             <div className="sticky top-0 z-10 h-[46vh] lg:relative lg:h-full lg:flex-1 min-w-0 overflow-hidden border-b lg:border-b-0 lg:border-r border-white/10">
                 {showBachView ? (
                     <BachMap selected={bachIndex} onSelect={setBachIndex} />
+                ) : inScene ? (
+                    <SceneView view={stop.sceneView} />
                 ) : (
                     <PassionMap stop={stop} showTradition={showTradition} showOverview={showOverview} showEvidence={showEvidence} onSelect={goTo} />
                 )}
                 <div className="absolute top-3 left-3 right-3 flex flex-wrap gap-2">
-                    {!showBachView && toggle(t('map_page.toggle_overview'), showOverview, () => setShowOverview((v) => !v))}
-                    {!showBachView && toggle(t('map_page.toggle_tradition'), showTradition, () => setShowTradition((v) => !v))}
-                    {!showBachView && toggle(t('map_page.toggle_evidence'), showEvidence, () => setShowEvidence((v) => !v))}
+                    {!showBachView && stop.sceneView && toggle(sceneText.button, inScene, () => setShowSceneView((v) => !v))}
+                    {onMap && toggle(t('map_page.toggle_overview'), showOverview, () => setShowOverview((v) => !v))}
+                    {onMap && toggle(t('map_page.toggle_tradition'), showTradition, () => setShowTradition((v) => !v))}
+                    {onMap && toggle(t('map_page.toggle_evidence'), showEvidence, () => setShowEvidence((v) => !v))}
                     {toggle(t('map_page.toggle_bach'), showBachView, () => { setBachIndex(null); setShowBachView((v) => !v); })}
                     {showBachView && bachPlace && toggle(t('map_page.bach.whole_map'), false, () => setBachIndex(null))}
                 </div>
@@ -202,6 +212,16 @@ const MapPage = ({ chapters: indexChapters = [] }) => {
                             <strong className="block text-neutral-200 font-medium">{t(`map_page.certainty.${certainty}`)}</strong>
                             {text.why}
                         </div>
+                        {sceneText && (
+                            <figure className="space-y-2">
+                                {!inScene && (
+                                    <button onClick={() => setShowSceneView(true)} className="block w-full overflow-hidden rounded-lg border border-white/15 hover:border-mp-gold transition-colors">
+                                        <img src={SCENE_VIEWS[stop.sceneView].image} alt={sceneText.alt} width="1920" height="1080" loading="lazy" className="w-full h-auto" />
+                                    </button>
+                                )}
+                                <figcaption className="text-xs leading-relaxed text-neutral-400">{sceneText.caption}</figcaption>
+                            </figure>
+                        )}
                         {showTradition && text.tradition && (
                             <div className="border-l-2 border-[#a9c8ea]/60 pl-4 text-sm leading-relaxed text-neutral-400">
                                 <strong className="block text-[#c6dcf4] font-medium">{t('map_page.tradition_label')}</strong>

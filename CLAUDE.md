@@ -49,6 +49,7 @@ src/
 │   ├── glossary.js          # Musical term definitions (EN, NL)
 │   ├── cityPlan.json        # /map walls, gates, streets and routes, shared with scripts/render-map.py
 │   ├── passionMap.js        # /map places, camera views, labels, extents of the 3D renders
+│   ├── sceneViews.js        # /map oblique 3D images per stop, with label positions
 │   └── bachMap.js           # Numbered annotations on the 1584 Adrichem map (pixel positions)
 ├── components/              # Reusable UI components
 │   ├── DetailsPanel.jsx     # Lyrics / interpretation / trivia display
@@ -57,6 +58,7 @@ src/
 │   ├── VideoPlayer.jsx      # YouTube sync wrapper (polls playback time at 250ms)
 │   ├── PassionMap.jsx       # SVG map over 3D renders, fixed camera views, used on MapPage
 │   ├── BachMap.jsx          # Annotated 1584 map ("Jerusalem in Bach's day"), used on MapPage
+│   ├── SceneView.jsx        # Oblique 3D scene image with place names, used on MapPage
 │   ├── MiniPlayer.jsx       # Fragment player used on DiscoverPage
 │   ├── Layout.jsx
 │   ├── SEO.jsx
@@ -80,6 +82,7 @@ src/
 scripts/
 ├── prerender.js             # Post-build static HTML prerender + sitemap generation
 ├── render-map.py            # One-off: Blender (bpy) model of the city, renders images/map/{terrain,city,golgotha}.webp
+├── render-scenes.py         # One-off: oblique scene images (Gethsemane by night), reuses the model of render-map.py
 └── compare-translations.js  # One-off EN-lyrics comparison against scripts/fb-reference.txt
 
 public/

@@ -86,13 +86,14 @@ export const TRADITION_ROUTES = [
 
 /**
  * The 12 stops. Ids match story_page.chapters, which supplies title, time and listen_link.
+ * sceneView is an oblique 3D image from sceneViews.js.
  * traditionView replaces view when the tradition layer is on, so the alternative stays in frame.
  */
 export const STOPS = [
     { id: 1, verses: '26:1-16', place: 'bethany', view: 'overview' },
     { id: 2, verses: '26:17-30', place: 'meal', view: 'overview', route: 'bethanyToCity' },
-    { id: 3, verses: '26:30-46', place: 'gethsemane', view: 'valley', route: 'mealToGethsemane' },
-    { id: 4, verses: '26:47-56', place: 'gethsemane', view: 'gethsemane' },
+    { id: 3, verses: '26:30-46', place: 'gethsemane', view: 'valley', route: 'mealToGethsemane', sceneView: 'gethsemane' },
+    { id: 4, verses: '26:47-56', place: 'gethsemane', view: 'gethsemane', sceneView: 'gethsemane' },
     { id: 5, verses: '26:57-68', place: 'caiaphas', view: 'valley', route: 'gethsemaneToCaiaphas' },
     { id: 6, verses: '26:69-75', place: 'caiaphas', view: 'upperCity' },
     { id: 7, verses: '27:1-10', place: 'temple', extraPlace: 'akeldama', view: 'valley', route: 'judas' },

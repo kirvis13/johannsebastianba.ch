@@ -39,7 +39,8 @@ RENDERS = {
     "golgotha": (35.2274, 35.2326, 31.7763, 31.7805, 0.35, 25),
 }
 DRAFT = "--draft" in sys.argv
-WANTED = [a for a in sys.argv[1:] if not a.startswith("-")] or list(RENDERS)
+# Imported by render-scenes.py: only build the model
+WANTED = ([a for a in sys.argv[1:] if not a.startswith("-")] or list(RENDERS)) if __name__ == "__main__" else []
 KX, KY = 111320 * math.cos(math.radians(31.775)), 110900
 BASE = 600  # metres above sea level that become z = 0
 rng = np.random.default_rng(244)
@@ -435,7 +436,7 @@ CEDAR = np.array([.33, .20, .115])
 
 
 def portico(a, b, inward, depth_, rise):
-    m.add([a, b, b + inward * depth_, a + inward * depth_], MOUNT_Z, MOUNT_Z + rise, WHITE, CEDAR * 1.15, .5)
+    m.add([a + inward * .3, b + inward * .3, b + inward * depth_, a + inward * depth_], MOUNT_Z, MOUNT_Z + rise, WHITE, CEDAR * 1.15, .5)
     m.add([a, b, b + inward * 2, a + inward * 2], MOUNT_Z, MOUNT_Z + rise + 1.6, LIME, LIME * 1.1)
     for k in np.linspace(.01, .99, int(np.linalg.norm(b - a) / 6)):  # columns along the open side
         c = a + (b - a) * k + inward * (depth_ + .6)

@@ -127,6 +127,14 @@ export default {
         toggle_tradition: "Tradition ultérieure",
         toggle_evidence: "Quelles rues sont réelles ?",
         toggle_bach: "Jérusalem au temps de Bach",
+        scene_views: {
+            gethsemane: {
+                button: "Vue de nuit",
+                alt: "Vue au clair de lune depuis le mont des Oliviers, sur les oliviers de Gethsémani et la vallée du Cédron, avec le temple en face.",
+                caption: "Vue depuis le mont des Oliviers, vers dix heures et demie du soir. À la Pâque, la lune est presque pleine : elle se trouve ici au sud, hors champ à gauche. Sur l'autel brûle le feu qui ne devait jamais s'éteindre (Lévitique 6). La disposition vient de notre modèle 3D. Arbres, terrasses, lampes et détails des bâtiments sont une évocation.",
+                labels: { stoa: "Portique royal", city: "Ville haute", temple: "Temple", antonia: "Forteresse Antonia", kidron: "Vallée du Cédron", garden: "Gethsémani" },
+            },
+        },
         tradition_label: "Tradition ultérieure",
         certainty: {
             medium: "Lieu : assez certain",
