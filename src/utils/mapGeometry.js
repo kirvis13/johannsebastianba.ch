@@ -20,3 +20,19 @@ export const smoothPath = (p) => {
 
 /** Smooth curve through [lon, lat] points. */
 export const curvePath = (points) => smoothPath(points.map(project));
+
+/** Straight line through [lon, lat] points with slightly rounded corners (cut = metres from the corner). */
+export const streetPath = (points, cut = 6) => {
+    const p = points.map(project);
+    let d = `M${fmt(p[0][0])} ${fmt(p[0][1])}`;
+    for (let i = 1; i < p.length - 1; i++) {
+        const towards = ([x, y]) => {
+            const [dx, dy] = [x - p[i][0], y - p[i][1]];
+            const k = Math.min(0.5, cut / Math.hypot(dx, dy));
+            return `${fmt(p[i][0] + dx * k)} ${fmt(p[i][1] + dy * k)}`;
+        };
+        d += `L${towards(p[i - 1])}Q${fmt(p[i][0])} ${fmt(p[i][1])} ${towards(p[i + 1])}`;
+    }
+    const last = p[p.length - 1];
+    return `${d}L${fmt(last[0])} ${fmt(last[1])}`;
+};

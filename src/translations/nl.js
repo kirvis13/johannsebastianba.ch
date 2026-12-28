@@ -125,6 +125,7 @@ export default {
         gospel: "Mattheüs",
         toggle_overview: "Overzicht",
         toggle_tradition: "Latere traditie",
+        toggle_evidence: "Welke straten zijn echt?",
         toggle_bach: "Jeruzalem in Bachs tijd",
         tradition_label: "Latere traditie",
         certainty: {
@@ -137,7 +138,9 @@ export default {
             unknown: "Mattheüs beschrijft geen weg",
             tradition: "Weg volgens latere traditie",
             zone: "Foutmarge van de plek",
-            disclaimer: "Prototype. Alle posities zijn schattingen. De stad is een eigen 3D-model: muren en monumenten volgen gepubliceerde maten, huizen, akkers en bomen zijn een impressie. Van de tweede muur (stippellijn) is het verloop onbekend. Het reliëf is dat van nu.",
+            excavated: "Opgegraven straat",
+            assumed: "Aangenomen straat",
+            disclaimer: "Prototype. Alle posities zijn schattingen, vergeleken met de bekende ligging van gebouwen van nu. De stad is een eigen 3D-model. Opgegraven zijn de trappenstraat en de straat langs de tempelmuur. Alle andere straten zijn aangenomen, zodat de weg te volgen is. Muren en monumenten zijn vereenvoudigd; huizen, akkers en bomen zijn een impressie. Van de tweede muur (stippellijn) is het verloop onbekend. Het reliëf is dat van nu, met latere bebouwing en puin.",
         },
         sources_title: "Bronnen",
         sources: [
@@ -174,6 +177,8 @@ export default {
             antonia: "Antoniaburcht",
             palace: "Paleis van Herodes",
             siloam: "Vijver van Siloam",
+            siloam_gate: "Poort bij Siloam?",
+            stepped_street: "Trappenstraat",
             gennath: "Gennathpoort?",
             quarry: "Oude steengroeve",
         },

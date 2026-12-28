@@ -22,6 +22,7 @@ const MapPage = ({ chapters: indexChapters = [] }) => {
     const navigate = useNavigate();
     const [searchParams, setSearchParams] = useSearchParams();
     const [showTradition, setShowTradition] = useState(false);
+    const [showEvidence, setShowEvidence] = useState(false);
     const [showOverview, setShowOverview] = useState(false);
     const [showBachView, setShowBachView] = useState(false);
 
@@ -93,11 +94,12 @@ const MapPage = ({ chapters: indexChapters = [] }) => {
                 {showBachView ? (
                     <BachMap selected={bachIndex} onSelect={setBachIndex} />
                 ) : (
-                    <PassionMap stop={stop} showTradition={showTradition} showOverview={showOverview} onSelect={goTo} />
+                    <PassionMap stop={stop} showTradition={showTradition} showOverview={showOverview} showEvidence={showEvidence} onSelect={goTo} />
                 )}
                 <div className="absolute top-3 left-3 right-3 flex flex-wrap gap-2">
                     {!showBachView && toggle(t('map_page.toggle_overview'), showOverview, () => setShowOverview((v) => !v))}
                     {!showBachView && toggle(t('map_page.toggle_tradition'), showTradition, () => setShowTradition((v) => !v))}
+                    {!showBachView && toggle(t('map_page.toggle_evidence'), showEvidence, () => setShowEvidence((v) => !v))}
                     {toggle(t('map_page.toggle_bach'), showBachView, () => { setBachIndex(null); setShowBachView((v) => !v); })}
                     {showBachView && bachPlace && toggle(t('map_page.bach.whole_map'), false, () => setBachIndex(null))}
                 </div>
@@ -235,6 +237,12 @@ const MapPage = ({ chapters: indexChapters = [] }) => {
                                 <span className="w-[34px] flex justify-center flex-shrink-0"><span className="w-5 h-5 rounded-full border border-dashed border-mp-gold/70 bg-mp-gold/15" /></span>
                                 {legend.zone}
                             </div>
+                            {showEvidence && (
+                                <>
+                                    <div className="flex items-center gap-3"><LegendLine color="#8fe08a" />{legend.excavated}</div>
+                                    <div className="flex items-center gap-3"><LegendLine dash="2 6" color="#f1e9d6" />{legend.assumed}</div>
+                                </>
+                            )}
                             <p className="leading-relaxed pt-2">{legend.disclaimer}</p>
                         </>
                     )}

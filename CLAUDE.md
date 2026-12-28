@@ -47,7 +47,8 @@ src/
 │   └── componentMap.js      # Lazy-loaded page components
 ├── data/
 │   ├── glossary.js          # Musical term definitions (EN, NL)
-│   ├── passionMap.js        # /map geometry: places, routes, camera views, extents of the 3D renders
+│   ├── cityPlan.json        # /map walls, gates, streets and routes, shared with scripts/render-map.py
+│   ├── passionMap.js        # /map places, camera views, labels, extents of the 3D renders
 │   └── bachMap.js           # Numbered annotations on the 1584 Adrichem map (pixel positions)
 ├── components/              # Reusable UI components
 │   ├── DetailsPanel.jsx     # Lyrics / interpretation / trivia display
@@ -201,4 +202,4 @@ Total translatable content: ~43,500 words. LLM translation is suitable for all c
 - Chapter URLs use `titleToSlug` from `src/utils/slugify.js` — prerender and app must stay in sync, so never duplicate this function
 - `textFormatter.jsx` renders markdown-style bold/italic in translation strings (uses `**bold**`, `*italic*`)
 - `/map` follows Matthew only: details from other gospels or later tradition go in a stop's `tradition` text, never in `text`. All coordinates are estimates
-- `TERRAIN` and `DETAIL_RENDERS` in `passionMap.js` must match the extents in `scripts/render-map.py`; moving a wall or building means re-rendering
+- `TERRAIN` and `DETAIL_RENDERS` in `passionMap.js` must match the extents in `scripts/render-map.py`; changing `cityPlan.json` means re-rendering. The script stops if a route runs through a house or crosses the wall away from a gate (`--check` tests this without rendering)

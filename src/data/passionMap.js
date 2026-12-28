@@ -1,11 +1,12 @@
 /**
  * Geometry for the /map page: Jerusalem around the year 30, following Matthew 26-27.
  *
- * All coordinates are [lon, lat] (WGS84) and ESTIMATED from the known position of present-day
- * monuments; they have not been surveyed. The city itself is a 3D model, rendered from above by
- * scripts/render-map.py; walls and buildings there are schematic.
+ * All coordinates are [lon, lat] (WGS84). They are ESTIMATES, compared with published coordinates of
+ * present-day landmarks, not surveyed. Walls, gates, streets and routes live in cityPlan.json, which
+ * scripts/render-map.py also reads to model the city, so routes always follow the rendered streets.
  * Texts live in src/translations (map_page); this file only holds language-independent data.
  */
+import plan from './cityPlan.json';
 
 // Extent of public/images/map/terrain.webp. Must match scripts/render-map.py.
 export const TERRAIN = { west: 35.195, east: 35.29, south: 31.745, north: 31.808 };
@@ -42,53 +43,39 @@ export const VIEWS = {
 
 // certainty: 'medium' | 'low'. radius = margin of error in metres.
 export const PLACES = {
-    bethany: { at: [35.2612, 31.7717], radius: 300, certainty: 'medium' },
-    meal: { at: [35.229, 31.7717], radius: 400, certainty: 'low' },
-    gethsemane: { at: [35.2398, 31.7794], radius: 150, certainty: 'medium' },
-    caiaphas: { at: [35.2293, 31.7722], radius: 300, certainty: 'low' },
-    temple: { at: [35.2354, 31.778], radius: 100, certainty: 'medium' },
-    akeldama: { at: [35.232, 31.7685], radius: 200, certainty: 'low' },
-    praetorium: { at: [35.2283, 31.775], radius: 150, certainty: 'medium' },
-    golgotha: { at: [35.2299, 31.7784], radius: 50, certainty: 'medium' },
-    tomb: { at: [35.2296, 31.7785], radius: 30, certainty: 'medium' },
+    bethany: { at: plan.nodes.bethany, radius: 300, certainty: 'medium' },
+    meal: { at: plan.nodes.meal, radius: 400, certainty: 'low' },
+    gethsemane: { at: plan.nodes.gethsemane, radius: 150, certainty: 'medium' },
+    caiaphas: { at: plan.nodes.caiaphas, radius: 300, certainty: 'low' },
+    temple: { at: plan.temple, radius: 100, certainty: 'medium' },
+    akeldama: { at: plan.nodes.akeldama, radius: 200, certainty: 'low' },
+    praetorium: { at: plan.nodes.praetorium, radius: 150, certainty: 'medium' },
+    golgotha: { at: plan.nodes.golgotha, radius: 50, certainty: 'medium' },
+    tomb: { at: plan.nodes.tomb, radius: 30, certainty: 'medium' },
 };
 
 // line: 'probable' (solid) | 'uncertain' (dashed) | 'unknown' (dotted: Matthew gives no route)
+const route = (key, line) => ({ line, path: plan.routes[key].map((node) => plan.nodes[node]) });
+
 export const ROUTES = {
-    bethanyToCity: {
-        line: 'uncertain',
-        path: [[35.2612, 31.7717], [35.25, 31.774], [35.242, 31.7745], [35.237, 31.772], [35.2352, 31.77], [35.233, 31.7708], [35.2305, 31.7712], [35.229, 31.7717]],
-    },
-    mealToGethsemane: {
-        line: 'probable',
-        path: [[35.229, 31.7717], [35.231, 31.7708], [35.2335, 31.77], [35.2352, 31.7698], [35.2365, 31.7715], [35.238, 31.775], [35.2392, 31.778], [35.2398, 31.7794]],
-    },
-    gethsemaneToCaiaphas: {
-        line: 'probable',
-        path: [[35.2398, 31.7794], [35.2392, 31.778], [35.238, 31.775], [35.2365, 31.7715], [35.2352, 31.7698], [35.2335, 31.77], [35.231, 31.7712], [35.2293, 31.7722]],
-    },
-    judas: {
-        line: 'unknown',
-        path: [[35.2354, 31.778], [35.235, 31.7745], [35.2345, 31.771], [35.2335, 31.769], [35.232, 31.7685]],
-    },
-    caiaphasToPilate: {
-        line: 'probable',
-        path: [[35.2293, 31.7722], [35.229, 31.7735], [35.2283, 31.775]],
-    },
-    pilateToGolgotha: {
-        line: 'uncertain',
-        path: [[35.2283, 31.775], [35.2295, 31.7758], [35.2306, 31.7765], [35.2303, 31.7775], [35.2299, 31.7784]],
-    },
-    golgothaToTomb: {
-        line: 'probable',
-        path: [[35.2299, 31.7784], [35.2296, 31.7785]],
-    },
+    bethanyToCity: route('bethanyToCity', 'uncertain'),
+    mealToGethsemane: route('mealToGethsemane', 'probable'),
+    gethsemaneToCaiaphas: route('gethsemaneToCaiaphas', 'probable'),
+    judas: route('judas', 'unknown'),
+    caiaphasToPilate: route('caiaphasToPilate', 'probable'),
+    pilateToGolgotha: route('pilateToGolgotha', 'uncertain'),
+    golgothaToTomb: route('golgothaToTomb', 'probable'),
 };
+
+// evidence: 'excavated' (this street was found) | 'assumed' (our own guess)
+export const STREETS = plan.streets.map(({ name, evidence, nodes }) => ({
+    name, evidence, path: nodes.map((node) => plan.nodes[node]),
+}));
 
 // Later tradition, only shown when the visitor switches it on.
 export const TRADITION_PLACES = {
-    cenacle: [35.229, 31.7717],
-    gallicantu: [35.2316, 31.7716],
+    cenacle: [35.22897, 31.77181],
+    gallicantu: [35.23191, 31.77127],
     antonia: [35.2338, 31.7806],
     gardenTomb: [35.2298, 31.784],
 };
@@ -117,19 +104,21 @@ export const STOPS = [
 ];
 
 // The second wall certainly existed, its course is unknown: drawn as a dashed line, not part of the 3D model.
-export const SECOND_WALL = [[35.2306, 31.7765], [35.231, 31.778], [35.2318, 31.7793], [35.2333, 31.7802]];
+export const SECOND_WALL = plan.secondWall;
 
 // minScale: only show the label once the map is zoomed in past this many pixels per metre.
 export const LABELS = [
     { key: 'mount_of_olives', at: [35.2452, 31.7795], area: true, maxScale: 0.8 },
     { key: 'kidron', at: [35.2398, 31.7748], area: true, minScale: 0.3 },
-    { key: 'hinnom', at: [35.2288, 31.7682], area: true, minScale: 0.3 },
+    { key: 'hinnom', at: [35.2303, 31.7681], area: true, minScale: 0.3 },
     { key: 'upper_city', at: [35.2308, 31.7737], area: true, minScale: 0.3 },
     { key: 'lower_city', at: [35.2356, 31.7728], area: true, minScale: 0.3 },
     { key: 'temple_mount', at: [35.2354, 31.7794], area: true, minScale: 0.12 },
     { key: 'antonia', at: [35.2338, 31.7812], minScale: 0.45, hideWithTradition: true },
     { key: 'palace', at: [35.2264, 31.7748], minScale: 0.45 },
-    { key: 'siloam', at: [35.2334, 31.7705], minScale: 0.45 },
-    { key: 'gennath', at: [35.2311, 31.7763], minScale: 0.7 },
+    { key: 'siloam', at: [35.2371, 31.7699], minScale: 0.45 },
+    { key: 'siloam_gate', at: [35.2368, 31.7686], minScale: 0.45 },
+    { key: 'stepped_street', at: [35.2362, 31.7719], minScale: 0.45 },
+    { key: 'gennath', at: [35.2313, 31.7766], minScale: 0.7 },
     { key: 'quarry', at: [35.2298, 31.7776], minScale: 0.9 },
 ];

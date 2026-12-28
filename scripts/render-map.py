@@ -1,14 +1,18 @@
 """Models Jerusalem around the year 30 and renders the images under the /map page.
 
 Orthographic, straight from above, so the SVG routes in PassionMap.jsx line up with the pixels.
-Terrain: Copernicus DEM GLO-30 (present-day surface, smoothed). Monuments: schematic volumes from
-published dimensions. Houses, gardens and trees: random fill, an artist's impression.
+Terrain: Copernicus DEM GLO-30 (present-day surface, smoothed). Monuments: schematic volumes,
+position and wall course estimated. Houses, gardens and trees: random fill, an artist's impression.
 The second wall is deliberately not modelled: its course is unknown (the page draws it dashed).
 
-Extents must match RENDERS in src/data/passionMap.js.
+Walls, gates, streets and routes come from src/data/cityPlan.json, shared with the page. The script
+stops if a route would run through a house or cross a wall anywhere but at a gate.
+
+Extents must match TERRAIN and DETAIL_RENDERS in src/data/passionMap.js.
 Usage: pip install bpy rasterio scipy pillow shapely
-       python3 scripts/render-map.py [terrain|city|golgotha ...] [--draft]
+       python3 scripts/render-map.py [terrain|city|golgotha ...] [--draft|--check]
 """
+import json
 import math
 import sys
 import tempfile
@@ -22,6 +26,7 @@ from rasterio.windows import from_bounds
 from scipy.ndimage import distance_transform_edt, gaussian_filter, map_coordinates
 from scipy.spatial import cKDTree
 from shapely.geometry import LineString, Point, Polygon
+from shapely.ops import unary_union
 from shapely.prepared import prep
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -44,34 +49,19 @@ def P(lon, lat):
     return np.array([(lon - WEST) * KX, -(NORTH - lat) * KY])
 
 
-def pts(*coords):
-    return [P(*c) for c in coords]
-
-
-# --- Layout (keep in step with src/data/passionMap.js) ----------------------------------------
-FIRST_WALL = pts((35.2342, 31.7768), (35.2325, 31.7767), (35.2306, 31.7765), (35.229, 31.7765), (35.2278, 31.7764),
-                 (35.2276, 31.7745), (35.2275, 31.772), (35.2279, 31.7704), (35.2298, 31.7694), (35.2325, 31.7694),
-                 (35.2352, 31.7698), (35.2361, 31.7711), (35.2366, 31.7735), (35.2372, 31.7753), (35.2374, 31.7765))
-SECOND_WALL = pts((35.2306, 31.7765), (35.231, 31.778), (35.2318, 31.7793), (35.2333, 31.7802))
-MOUNT = pts((35.2345, 31.7759), (35.2374, 31.7765), (35.2365, 31.7808), (35.2333, 31.7802))
-ANTONIA = pts((35.2333, 31.7802), (35.2343, 31.7804), (35.2342, 31.781), (35.2332, 31.7808))
-PALACE = pts((35.2278, 31.7736), (35.2289, 31.7736), (35.2289, 31.7761), (35.2278, 31.7761))
-POOL = pts((35.2348, 31.7703), (35.2354, 31.7703), (35.2354, 31.7708), (35.2349, 31.7708))
-STREET = pts((35.235, 31.7709), (35.2349, 31.7725), (35.2346, 31.7742), (35.2343, 31.7758))
-QUARRY = pts((35.229, 31.7776), (35.2301, 31.7774), (35.2307, 31.7781), (35.2306, 31.7789), (35.2294, 31.7791), (35.2288, 31.7784))
+# --- Layout -----------------------------------------------------------------------------------
+PLAN = json.loads((ROOT / "src/data/cityPlan.json").read_text())
+NODE = {name: P(*at) for name, at in PLAN["nodes"].items()}
+FIRST_WALL, SECOND_WALL, MOUNT, ANTONIA, PALACE, POOL, QUARRY, SQUARE = (
+    [P(*c) for c in PLAN[key]]
+    for key in ("firstWall", "secondWall", "templeMount", "antonia", "palace", "pool", "quarry", "square"))
 # Rounded, slightly irregular outline instead of the schematic hexagon
 QUARRY_AREA = Polygon(QUARRY).buffer(-28).buffer(34)
-GOLGOTHA, TOMB = P(35.2299, 31.7784), P(35.2296, 31.7785)
-BETHANY, GETHSEMANE = P(35.2612, 31.7717), P(35.2398, 31.7794)
-ROADS = [
-    pts((35.2612, 31.7717), (35.25, 31.774), (35.242, 31.7745), (35.2385, 31.7735), (35.237, 31.772), (35.2352, 31.7697)),
-    pts((35.2365, 31.7715), (35.238, 31.775), (35.2392, 31.778), (35.2398, 31.7794), (35.2402, 31.782), (35.239, 31.787), (35.238, 31.795)),
-    pts((35.2398, 31.7794), (35.244, 31.7782), (35.249, 31.7775), (35.2560, 31.7738), (35.2612, 31.7717), (35.272, 31.770), (35.289, 31.772)),
-    pts((35.2306, 31.7765), (35.2303, 31.7775), (35.2309, 31.7790), (35.2307, 31.781), (35.2304, 31.786), (35.229, 31.794), (35.230, 31.807)),
-    pts((35.2278, 31.7762), (35.224, 31.777), (35.218, 31.779), (35.208, 31.781), (35.196, 31.784)),
-    pts((35.2276, 31.7757), (35.2262, 31.773), (35.2255, 31.768), (35.222, 31.761), (35.218, 31.746)),
-    pts((35.2352, 31.7697), (35.2358, 31.766), (35.239, 31.761), (35.243, 31.755), (35.250, 31.746)),
-]
+GOLGOTHA, TOMB, BETHANY, GETHSEMANE = (NODE[n] for n in ("golgotha", "tomb", "bethany", "gethsemane"))
+GATES = [NODE[n] for n in PLAN["gates"]]
+STREETS = [([NODE[n] for n in s["nodes"]], s["width"], s["evidence"]) for s in PLAN["streets"]]
+ROUTES = {name: LineString([NODE[n] for n in nodes]) for name, nodes in PLAN["routes"].items()}
+ROADS = [[NODE[n] for n in road] for road in PLAN["roads"]] + [[P(*c) for c in road] for road in PLAN["countryRoads"]]
 
 # --- Terrain ----------------------------------------------------------------------------------
 STEP = 5
@@ -289,12 +279,12 @@ def rect(centre, u, v, a, b):
 
 # --- Houses: recursive blocks and streets -----------------------------------------------------
 houses = Boxes()
-street_line = LineString(STREET)
-blocked = [Polygon(MOUNT).buffer(7), Polygon(PALACE).buffer(7), Polygon(POOL).buffer(9), street_line.buffer(8), Polygon(ANTONIA).buffer(8)]
+blocked = [Polygon(MOUNT).buffer(7), Polygon(PALACE).buffer(7), Polygon(POOL).buffer(12), Polygon(ANTONIA).buffer(8), Polygon(SQUARE).buffer(2)]
+blocked += [LineString(line).buffer(width / 2 + 1.2, cap_style="square") for line, width, _ in STREETS]
+blocked += [Point(*gate).buffer(11) for gate in GATES]
 allowed = city_poly.buffer(-7).union(new_city.buffer(-6))
 for shape_ in blocked:
     allowed = allowed.difference(shape_)
-allowed_fast = prep(allowed)
 upper_limit = P(35.2330, 31.77)[0]
 
 
@@ -347,6 +337,30 @@ def subdivide(quad, stop, gap, leaf):
         subdivide([m, n, c, d], stop, gap, leaf)
 
 
+# First a row of houses along both sides of every street, then the blocks behind them
+frontage = []
+for line, width, _ in STREETS:
+    path = LineString(line)
+    for side in (1, -1):
+        s = 2.
+        while s < path.length - 6:
+            wide = rng.uniform(8, 15)
+            a, b = (np.array(path.interpolate(min(t, path.length)).coords[0]) for t in (s, s + wide - .4))
+            s += wide
+            length = np.linalg.norm(b - a)
+            if length < 5:
+                continue
+            d = (b - a) / length
+            n = np.array([-d[1], d[0]]) * side
+            near_, far = width / 2 + 1.4, width / 2 + 1.4 + rng.uniform(9, 15)
+            quad = [a + n * near_, b + n * near_, b + n * far, a + n * far]
+            shape_ = Polygon(quad)
+            if allowed.contains(shape_) and not any(shape_.intersects(f) for f in frontage):
+                frontage.append(shape_.buffer(-.05))
+                house(quad, a[0] < upper_limit, lambda qd: True)
+allowed_fast = prep(allowed.difference(unary_union(frontage).buffer(.6)))
+
+
 def block(quad):
     upper = np.mean([p[0] for p in quad]) < upper_limit
     subdivide(quad, 17 if upper else 11, 0, lambda h: house(h, upper, lambda qd: allowed_fast.contains(Polygon(qd))))
@@ -358,6 +372,7 @@ u, v = np.array([math.cos(theta), math.sin(theta)]), np.array([-math.sin(theta),
 middle = np.array([(bounds[0] + bounds[2]) / 2, (bounds[1] + bounds[3]) / 2])
 subdivide(rect(middle, u, v, 1500, 1700), 44, 1.7, block)
 
+open_roads = unary_union([LineString(road) for road in ROADS])
 for centre, radius, count in ((BETHANY, 95, 90), (P(35.2520, 31.7768), 45, 22), (GETHSEMANE + [38, 48], 14, 3)):  # villages, farm
     placed = []
     for _ in range(count * 12):
@@ -367,8 +382,19 @@ for centre, radius, count in ((BETHANY, 95, 90), (P(35.2520, 31.7768), 45, 22), 
         if len(placed) < count and all(np.linalg.norm(c - p) > 13 for p in placed):
             placed.append(c)
             t = rng.normal(.2, .25)
-            house(rect(c, np.array([math.cos(t), math.sin(t)]), np.array([-math.sin(t), math.cos(t)]), *size), False, lambda qd: True)
+            house(rect(c, np.array([math.cos(t), math.sin(t)]), np.array([-math.sin(t), math.cos(t)]), *size), False,
+                  lambda qd: Polygon(qd).distance(open_roads) > 3)
 print("houses", len(houses.v))
+built = unary_union([Polygon(corners[:4, :2]).buffer(0) for corners in houses.v])
+for name, route in ROUTES.items():
+    through = route.intersection(built).length
+    crossings = route.intersection(LineString(FIRST_WALL))
+    stray = [p for p in getattr(crossings, "geoms", [crossings]) if not p.is_empty and min(p.distance(Point(*g)) for g in GATES) > 6]
+    print(f"route {name}: {route.length:.0f} m, through houses {through:.1f} m, wall crossings away from a gate: {len(stray)}")
+    if through > .1 or stray:
+        sys.exit(f"Route {name} does not follow the streets and gates")
+if "--check" in sys.argv:
+    sys.exit()
 stone = material("stone", attribute=True, noise=.13, noise_scale=.9)
 houses.build("houses", stone)
 
@@ -377,14 +403,22 @@ m = Boxes()
 
 
 def wall_line(line, width, rise, spacing, colour, tower=9):
-    dense = np.array(LineString(line).segmentize(9).coords)
+    dense = np.array(LineString(line).segmentize(4).coords)
+    opening = unary_union([Point(*gate).buffer(4.5) for gate in GATES])
     for a, b in zip(dense, dense[1:]):
+        if LineString([a, b]).intersects(opening):
+            continue
         d = (b - a) / np.linalg.norm(b - a)
         n = np.array([-d[1], d[0]]) * width / 2
         h = height([a[0], b[0]], [a[1], b[1]])
         m.add([a - n - d, b - n + d, b + n + d, a + n - d], h.min() - 8, h.mean() + rise, colour, colour * 1.05, 1.1)
     path = LineString(line)
-    for s in np.arange(spacing / 2, path.length, spacing):
+    stations = [s for s in np.arange(spacing / 2, path.length, spacing)
+                if min(np.linalg.norm(np.array(path.interpolate(s).coords[0]) - gate) for gate in GATES) > 16]
+    for gate in GATES:  # a tower on either side of every gate
+        if path.distance(Point(*gate)) < 2:
+            stations += [s for s in (path.project(Point(*gate)) - 10, path.project(Point(*gate)) + 10) if 0 < s < path.length - 1]
+    for s in stations:
         c, e = np.array(path.interpolate(s).coords[0]), np.array(path.interpolate(s + 1).coords[0])
         d = (e - c) / np.linalg.norm(e - c)
         h = height(c[0], c[1])[0]
@@ -415,7 +449,7 @@ for offset, wide, rise in ((0, 10, 15), (10, 14, 27), (24, 10, 15)):
     a, b = sw + un * offset, se + un * offset
     m.add([a, b, b + un * wide, a + un * wide], MOUNT_Z, MOUNT_Z + rise, WHITE * .97, CEDAR * (1.3 if rise > 20 else 1.1), .8)
 
-C = P(35.2354, 31.778)
+C = P(*PLAN["temple"])
 
 
 def T(e, n, a, b, rise, colour=WHITE, roof=None, parapet=0., base=MOUNT_Z):
@@ -456,8 +490,8 @@ for sign in (1, -1):
     m.add(rect(c, ex, ey, 30, 22), pz, pz + 13.3, LIME * .8, LIME * .85, 9)
     for e in (-34, 34):
         m.add(rect(c + ex * e, ex, ey, 14, 46), pz - 6, pz + 17, WHITE, np.array([.70, .54, .39]), 1)
-for e in (-42, 42):
-    m.add(rect(pc + ex * e, ex, ey, 7, 150), pz - 4, pz + 7, WHITE, CEDAR * 1.25, .5)
+for e, n, long in ((-42, 0, 150), (42, 40, 70), (42, -40, 70)):  # the eastern colonnade leaves room for the entrance
+    m.add(rect(pc + ex * e + ey * n, ex, ey, 7, long), pz - 4, pz + 7, WHITE, CEDAR * 1.25, .5)
 garden.add(rect(pc, ex, ey, 74, 150), pz - 8, pz + .6, np.array([.2, .2, .08]), np.array([.17, .19, .07]))
 for lon, size, rise in ((35.22795, 17, 40), (35.2284, 19, 45), (35.22885, 13, 28)):
     c = P(lon, 31.77629)
@@ -465,13 +499,33 @@ for lon, size, rise in ((35.22795, 17, 40), (35.2284, 19, 45), (35.22885, 13, 28
     m.add(rect(c, ex, ey, size, size), h - 6, h + rise * .7, WHITE * .93, LIME * 1.1, 1.2)
     m.add(rect(c, ex, ey, size * .6, size * .6), h, h + rise, WHITE, WHITE * .95, 1.2)
 
-# Stepped street and pools
-dense = np.array(street_line.segmentize(6).coords)
-for a, b in zip(dense, dense[1:]):
-    d = (b - a) / np.linalg.norm(b - a)
-    n = np.array([-d[1], d[0]]) * 4
-    h = height([a[0], b[0]], [a[1], b[1]]).max()
-    m.add([a - n, b - n, b + n, a + n], h - 5, h + .7, LIME, np.array([.60, .50, .35]) * rng.normal(1, .03))
+# Streets: excavated ones paved with large slabs, assumed ones as beaten earth
+PAVED, EARTH = np.array([.62, .52, .37]), np.array([.47, .37, .235])
+
+
+def paving(line, width, colour, step):
+    dense = np.array(LineString(line).segmentize(step).coords)
+    for a, b in zip(dense, dense[1:]):
+        d = (b - a) / np.linalg.norm(b - a)
+        n = np.array([-d[1], d[0]]) * width / 2
+        h = height([a[0], b[0]], [a[1], b[1]]).max()
+        m.add([a - n - d * .5, b - n + d * .5, b + n + d * .5, a + n - d * .5], h - 5, h + .5, colour, colour * rng.normal(1, .03))
+
+
+for line, width, evidence in STREETS[::-1]:
+    if line[0] is not NODE["archTop"]:
+        paving(line, width, PAVED if evidence == "excavated" else EARTH, 5)
+sq_z = max(height(p[0], p[1])[0] for p in SQUARE)
+m.add(SQUARE, sq_z - 9, sq_z + .4, LIME, EARTH * 1.12)
+# Robinson's Arch: from the stoa over the street, then a stairway down to it
+top, turn, foot = NODE["archTop"], NODE["archTurn"], NODE["st4"]
+foot_z = height(*foot)[0] + 1
+d = (turn - top) / np.linalg.norm(turn - top)
+m.add(rect((top + turn) / 2, d, np.array([-d[1], d[0]]), np.linalg.norm(turn - top) + 9, 11), MOUNT_Z - 4, MOUNT_Z, LIME, PAVED, .6)
+d = (foot - turn) / np.linalg.norm(foot - turn)
+for k in range(14):
+    c = turn + (foot - turn) * (k + .8) / 14.5
+    m.add(rect(c, d, np.array([-d[1], d[0]]), np.linalg.norm(foot - turn) / 14, 9), foot_z - 6, MOUNT_Z + (foot_z - MOUNT_Z) * (k + 1) / 14, LIME, PAVED)
 water = Boxes()
 plz = float(height(*np.mean(POOL, 0))[0]) + 6
 pool_centre = np.mean(POOL, 0)
@@ -494,7 +548,7 @@ water.build("water", material("water", attribute=True, rough=.12))
 site = QUARRY_AREA
 keep_out = city_poly.union(new_city).union(Polygon(MOUNT)).union(Polygon(ANTONIA)).buffer(14)
 for road in ROADS:
-    keep_out = keep_out.union(LineString(road).buffer(6))
+    keep_out = keep_out.union(LineString(road).buffer(7))
 keep_out = keep_out.union(Point(*BETHANY).buffer(100)).union(site.buffer(4))
 spacing = 11
 cx, cy = np.meshgrid(np.arange(0, W, spacing), np.arange(0, -H, -spacing))
@@ -510,11 +564,12 @@ extra = []
 for _ in range(500):
     p = np.array([rng.uniform(*sorted((QUARRY[5][0], QUARRY[2][0]))), rng.uniform(QUARRY[1][1], QUARRY[4][1])])
     if site.buffer(-14).contains(Point(p)) and np.linalg.norm(p - GOLGOTHA) > 17 and np.linalg.norm(p - TOMB) > 15 \
+            and ROUTES["pilateToGolgotha"].distance(Point(p)) > 6 \
             and all(np.linalg.norm(p - e) > 9 for e in extra) and len(extra) < 55:
         extra.append(p)
 for _ in range(160):
     p = pc + [rng.uniform(-34, 34), rng.uniform(-70, 70)]
-    if abs(p[0] - pc[0]) > 9 and len(extra) < 120:
+    if abs(p[0] - pc[0]) > 9 and abs(p[1] - pc[1]) > 7 and len(extra) < 120:
         extra.append(p)
 trees = np.concatenate([trees, extra])
 print("trees", len(trees))

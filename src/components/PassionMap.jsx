@@ -1,17 +1,17 @@
 import React, { useMemo, useRef } from 'react';
 import { useLanguage } from '../context/LanguageContext';
 import {
-    DETAIL_RENDERS, LABELS, PLACES, ROUTES, SECOND_WALL, STOPS, TERRAIN_SIZE,
+    DETAIL_RENDERS, LABELS, PLACES, ROUTES, SECOND_WALL, STOPS, STREETS, TERRAIN_SIZE,
     TRADITION_PLACES, TRADITION_ROUTES, VIEWS, project,
 } from '../data/passionMap';
-import { curvePath, linePath } from '../utils/mapGeometry';
+import { curvePath, linePath, streetPath } from '../utils/mapGeometry';
 import { useCamera, useSize } from '../utils/useCamera';
 
 const TOP_INSET = 48; // pixels covered by the toggle buttons on MapPage
 
 const DASH = { probable: undefined, uncertain: '9 7', unknown: '1 8' };
 
-const PassionMap = ({ stop, showTradition, showOverview, onSelect }) => {
+const PassionMap = ({ stop, showTradition, showOverview, showEvidence, onSelect }) => {
     const { t } = useLanguage();
     const svgRef = useRef(null);
     const size = useSize(svgRef);
@@ -28,7 +28,8 @@ const PassionMap = ({ stop, showTradition, showOverview, onSelect }) => {
 
     const shapes = useMemo(() => ({
         secondWall: linePath(SECOND_WALL),
-        routes: Object.fromEntries(Object.entries(ROUTES).map(([key, route]) => [key, curvePath(route.path)])),
+        routes: Object.fromEntries(Object.entries(ROUTES).map(([key, route]) => [key, streetPath(route.path)])),
+        streets: STREETS.map(({ evidence, path }) => ({ evidence, d: streetPath(path) })),
         tradition: TRADITION_ROUTES.map(curvePath),
     }), []);
 
@@ -71,6 +72,18 @@ const PassionMap = ({ stop, showTradition, showOverview, onSelect }) => {
 
             <path d={shapes.secondWall} fill="none" stroke="#120d06" strokeOpacity={0.6} strokeWidth={4 * px} strokeDasharray={`${6 * px} ${5 * px}`} />
             <path d={shapes.secondWall} fill="none" stroke="#fff3cf" strokeWidth={2 * px} strokeDasharray={`${6 * px} ${5 * px}`} />
+
+            {/* Which streets were excavated and which are our own guess */}
+            {showEvidence && shapes.streets.map(({ evidence, d }) => (
+                <g key={d} fill="none" strokeLinecap="round" pointerEvents="none">
+                    <path d={d} stroke="#10140c" strokeOpacity={0.7} strokeWidth={6 * px} />
+                    <path
+                        d={d} strokeWidth={3 * px}
+                        stroke={evidence === 'excavated' ? '#8fe08a' : '#f1e9d6'}
+                        strokeDasharray={evidence === 'excavated' ? undefined : `${2 * px} ${6 * px}`}
+                    />
+                </g>
+            ))}
 
             {LABELS.filter((l) => !(showTradition && l.hideWithTradition) && scale >= (l.minScale || 0) && scale <= (l.maxScale || Infinity)).map((l) => {
                 const [x, y] = project(l.at);

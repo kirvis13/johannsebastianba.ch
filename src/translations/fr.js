@@ -125,6 +125,7 @@ export default {
         gospel: "Matthieu",
         toggle_overview: "Vue d'ensemble",
         toggle_tradition: "Tradition ultérieure",
+        toggle_evidence: "Quelles rues sont réelles ?",
         toggle_bach: "Jérusalem au temps de Bach",
         tradition_label: "Tradition ultérieure",
         certainty: {
@@ -137,7 +138,9 @@ export default {
             unknown: "Matthieu ne décrit aucun chemin",
             tradition: "Chemin selon la tradition ultérieure",
             zone: "Marge d'erreur du lieu",
-            disclaimer: "Prototype. Toutes les positions sont des estimations. La ville est notre propre modèle 3D : murailles et monuments suivent des dimensions publiées, maisons, champs et arbres sont une évocation. Le tracé de la deuxième muraille (en pointillé) est inconnu. Le relief est celui d'aujourd'hui.",
+            excavated: "Rue mise au jour",
+            assumed: "Rue supposée",
+            disclaimer: "Prototype. Toutes les positions sont des estimations, comparées à l'emplacement connu de bâtiments actuels. La ville est notre propre modèle 3D. La rue à degrés et la rue longeant le mur du temple ont été mises au jour. Toutes les autres rues sont supposées, afin de pouvoir suivre le chemin. Murailles et monuments sont simplifiés ; maisons, champs et arbres sont une évocation. Le tracé de la deuxième muraille (en pointillé) est inconnu. Le relief est celui d'aujourd'hui, avec les constructions et les débris postérieurs.",
         },
         sources_title: "Sources",
         sources: [
@@ -174,6 +177,8 @@ export default {
             antonia: "Forteresse Antonia",
             palace: "Palais d'Hérode",
             siloam: "Piscine de Siloé",
+            siloam_gate: "Porte près de Siloé ?",
+            stepped_street: "Rue à degrés",
             gennath: "Porte de Gennath ?",
             quarry: "Ancienne carrière",
         },

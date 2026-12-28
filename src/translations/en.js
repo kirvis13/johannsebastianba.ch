@@ -125,6 +125,7 @@ export default {
         gospel: "Matthew",
         toggle_overview: "Overview",
         toggle_tradition: "Later tradition",
+        toggle_evidence: "Which streets are real?",
         toggle_bach: "Jerusalem in Bach's day",
         tradition_label: "Later tradition",
         certainty: {
@@ -137,7 +138,9 @@ export default {
             unknown: "Matthew describes no path",
             tradition: "Path in later tradition",
             zone: "Margin of error of the location",
-            disclaimer: "Prototype. All positions are estimates. The city is our own 3D model: walls and monuments follow published dimensions, houses, fields and trees are an impression. The course of the second wall (dashed) is unknown. The relief is that of today.",
+            excavated: "Excavated street",
+            assumed: "Assumed street",
+            disclaimer: "Prototype. All positions are estimates, compared with the known location of present-day buildings. The city is our own 3D model. The stepped street and the street along the temple wall have been excavated. All other streets are assumed, so that the way can be followed. Walls and monuments are simplified; houses, fields and trees are an impression. The course of the second wall (dashed) is unknown. The relief is that of today, including later buildings and debris.",
         },
         sources_title: "Sources",
         sources: [
@@ -174,6 +177,8 @@ export default {
             antonia: "Antonia Fortress",
             palace: "Herod's palace",
             siloam: "Pool of Siloam",
+            siloam_gate: "Gate near Siloam?",
+            stepped_street: "Stepped street",
             gennath: "Gennath Gate?",
             quarry: "Old quarry",
         },
