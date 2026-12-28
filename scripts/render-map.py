@@ -108,7 +108,7 @@ for level, drop in ((PALACE, 0), (POOL, 6)):  # levelled palace terrace, excavat
 # Old quarry: rectangular cuts going down in steps, with the rock of Golgotha left standing in the middle.
 # That rock is what the excavations point to; its size, and the depth of the quarry, are estimates.
 QUARRY_DEPTH, ROCK_RISE, BED = 5, 9.5, 1.45  # metres; BED = thickness of the limestone layers in the rock
-qx0, qy0, qx1, qy1 = QUARRY_AREA.buffer(10).bounds
+qx0, qy0, qx1, qy1 = QUARRY_AREA.buffer(22).bounds
 lattice = np.random.default_rng(33).normal(size=(64, 64))
 dug = np.array([[QUARRY_AREA.exterior.distance(Point(x, y)) * (1 if QUARRY_AREA.contains(Point(x, y)) else -1)
                  for x in np.arange(qx0, qx1 + 2, 2)] for y in np.arange(qy0, qy1 + 2, 2)])
@@ -151,7 +151,7 @@ def quarry_relief(x, y):
 
 
 hillside = z.copy()
-z[raster(QUARRY_AREA.exterior.coords, z.shape, STEP)] -= QUARRY_DEPTH + 4  # hidden below the finer quarry mesh
+z[raster(QUARRY_AREA.buffer(6).exterior.coords, z.shape, STEP)] -= QUARRY_DEPTH + 4  # hidden below the finer quarry mesh
 
 
 def height(x, y):
@@ -287,7 +287,8 @@ add_mesh("terrain", np.c_[gx.ravel(), gy.ravel(), z.ravel()], quads, material("g
 # The quarry itself, at a finer resolution than the terrain
 QUARRY_CELL = .3
 fx, fy = np.meshgrid(np.arange(qx0, qx1, QUARRY_CELL), np.arange(qy0, qy1, QUARRY_CELL))
-fz = height(fx.ravel(), fy.ravel()).reshape(fx.shape) + .08
+rim_ = np.minimum(np.minimum(fx - qx0, qx1 - fx), np.minimum(fy - qy0, qy1 - fy))
+fz = height(fx.ravel(), fy.ravel()).reshape(fx.shape) + .13 - .38 * np.clip(1 - rim_ / 9, 0, 1)  # the edge dips below the terrain
 steep = np.hypot(*np.gradient(gaussian_filter(fz, 1), QUARRY_CELL))
 quarry_tint = np.stack([map_coordinates(ground[..., k], [-fy / TEX, fx / TEX], order=1) for k in range(3)], -1)
 on_rock = np.clip((1.5 - np.hypot((fx - GOLGOTHA[0]) / 9.5, (fy - GOLGOTHA[1]) / 7.5)) / .25, 0, 1)

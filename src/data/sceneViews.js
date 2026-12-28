@@ -9,4 +9,8 @@ export const SCENE_VIEWS = {
         image: '/images/map/scene-gethsemane.webp',
         labels: { stoa: [330, 262], city: [715, 258], temple: [994, 200], antonia: [1740, 222], kidron: [1330, 690], garden: [840, 960] },
     },
+    golgotha: {
+        image: '/images/map/scene-golgotha.webp',
+        labels: { golgotha: [882, 310], wall: [285, 595], towers: [1385, 430] },
+    },
 };

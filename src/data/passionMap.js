@@ -100,7 +100,7 @@ export const STOPS = [
     { id: 8, verses: '27:11-26', place: 'praetorium', view: 'upperCity', traditionView: 'north', route: 'caiaphasToPilate' },
     { id: 9, verses: '27:26-31', place: 'praetorium', view: 'upperCity', traditionView: 'north' },
     { id: 10, verses: '27:31-44', place: 'golgotha', view: 'wayOfCross', traditionView: 'north', route: 'pilateToGolgotha' },
-    { id: 11, verses: '27:45-56', place: 'golgotha', view: 'golgotha', traditionView: 'gardenTomb' },
+    { id: 11, verses: '27:45-56', place: 'golgotha', view: 'golgotha', traditionView: 'gardenTomb', sceneView: 'golgotha' },
     { id: 12, verses: '27:57-66', place: 'tomb', view: 'golgotha', traditionView: 'gardenTomb', route: 'golgothaToTomb' },
 ];
 
