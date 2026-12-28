@@ -47,13 +47,15 @@ src/
 │   └── componentMap.js      # Lazy-loaded page components
 ├── data/
 │   ├── glossary.js          # Musical term definitions (EN, NL)
-│   └── passionMap.js        # /map geometry: places, routes, camera views, schematic city
+│   ├── passionMap.js        # /map geometry: places, routes, camera views, extents of the 3D renders
+│   └── bachMap.js           # Numbered annotations on the 1584 Adrichem map (pixel positions)
 ├── components/              # Reusable UI components
 │   ├── DetailsPanel.jsx     # Lyrics / interpretation / trivia display
 │   ├── InterpretationPanel.jsx
 │   ├── PlayerHeader.jsx     # Navigation bar
 │   ├── VideoPlayer.jsx      # YouTube sync wrapper (polls playback time at 250ms)
-│   ├── PassionMap.jsx       # SVG map with fixed camera views, used on MapPage
+│   ├── PassionMap.jsx       # SVG map over 3D renders, fixed camera views, used on MapPage
+│   ├── BachMap.jsx          # Annotated 1584 map ("Jerusalem in Bach's day"), used on MapPage
 │   ├── MiniPlayer.jsx       # Fragment player used on DiscoverPage
 │   ├── Layout.jsx
 │   ├── SEO.jsx
@@ -70,12 +72,13 @@ src/
 └── utils/
     ├── textFormatter.jsx    # Markdown-like text rendering (**bold**, *italic*)
     ├── parseLyrics.js       # Splits lyrics into { speaker, content } segments
-    ├── mapGeometry.js       # SVG path helpers for PassionMap
+    ├── mapGeometry.js       # SVG path helpers for PassionMap and BachMap
+    ├── useCamera.js         # Animated SVG camera + element size hooks for both maps
     └── slugify.js           # titleToSlug — single source of truth, also used by scripts/prerender.js
 
 scripts/
 ├── prerender.js             # Post-build static HTML prerender + sitemap generation
-├── render-map-terrain.py    # One-off: renders images/map/terrain.webp from Copernicus DEM
+├── render-map.py            # One-off: Blender (bpy) model of the city, renders images/map/{terrain,city,golgotha}.webp
 └── compare-translations.js  # One-off EN-lyrics comparison against scripts/fb-reference.txt
 
 public/
@@ -198,4 +201,4 @@ Total translatable content: ~43,500 words. LLM translation is suitable for all c
 - Chapter URLs use `titleToSlug` from `src/utils/slugify.js` — prerender and app must stay in sync, so never duplicate this function
 - `textFormatter.jsx` renders markdown-style bold/italic in translation strings (uses `**bold**`, `*italic*`)
 - `/map` follows Matthew only: details from other gospels or later tradition go in a stop's `tradition` text, never in `text`. All coordinates are estimates
-- `TERRAIN` in `passionMap.js` must match the extent in `scripts/render-map-terrain.py`
+- `TERRAIN` and `DETAIL_RENDERS` in `passionMap.js` must match the extents in `scripts/render-map.py`; moving a wall or building means re-rendering

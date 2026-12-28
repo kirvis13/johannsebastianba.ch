@@ -2,11 +2,12 @@
  * Geometry for the /map page: Jerusalem around the year 30, following Matthew 26-27.
  *
  * All coordinates are [lon, lat] (WGS84) and ESTIMATED from the known position of present-day
- * monuments; they have not been surveyed. Walls and buildings are schematic.
+ * monuments; they have not been surveyed. The city itself is a 3D model, rendered from above by
+ * scripts/render-map.py; walls and buildings there are schematic.
  * Texts live in src/translations (map_page); this file only holds language-independent data.
  */
 
-// Extent of public/images/map/terrain.webp. Must match scripts/render-map-terrain.py.
+// Extent of public/images/map/terrain.webp. Must match scripts/render-map.py.
 export const TERRAIN = { west: 35.195, east: 35.29, south: 31.745, north: 31.808 };
 
 const METRES_PER_LON = 111320 * Math.cos((31.775 * Math.PI) / 180);
@@ -19,6 +20,13 @@ export const project = ([lon, lat]) => [
 ];
 
 export const TERRAIN_SIZE = project([TERRAIN.east, TERRAIN.south]);
+
+// Sharper renders laid over the terrain once zoomed in past minScale (pixels per metre).
+// Extents must match RENDERS in scripts/render-map.py.
+export const DETAIL_RENDERS = [
+    { name: 'city', minScale: 0.18, west: 35.2235, east: 35.2445, south: 31.766, north: 31.7855 },
+    { name: 'golgotha', minScale: 1, west: 35.2274, east: 35.2326, south: 31.7763, north: 31.7805 },
+];
 
 // Fixed camera positions: centre + the area (metres) that must stay in view.
 export const VIEWS = {
@@ -108,42 +116,8 @@ export const STOPS = [
     { id: 12, verses: '27:57-66', place: 'tomb', view: 'golgotha', traditionView: 'gardenTomb', route: 'golgothaToTomb' },
 ];
 
-// --- Schematic city -------------------------------------------------------------------------
-
-export const FIRST_WALL = [
-    [35.2342, 31.7768], [35.2325, 31.7767], [35.2306, 31.7765], [35.229, 31.7765], [35.2278, 31.7764],
-    [35.2276, 31.7745], [35.2275, 31.772], [35.2279, 31.7704], [35.2298, 31.7694], [35.2325, 31.7694],
-    [35.2352, 31.7698], [35.2361, 31.7711], [35.2366, 31.7735], [35.2372, 31.7753], [35.2374, 31.7765],
-];
-
-// The second wall certainly existed, its course is unknown.
+// The second wall certainly existed, its course is unknown: drawn as a dashed line, not part of the 3D model.
 export const SECOND_WALL = [[35.2306, 31.7765], [35.231, 31.778], [35.2318, 31.7793], [35.2333, 31.7802]];
-
-export const TEMPLE_MOUNT = [[35.2345, 31.7759], [35.2374, 31.7765], [35.2365, 31.7808], [35.2333, 31.7802]];
-
-export const BUILDINGS = [
-    // Temple and its inner courts
-    [[35.2349, 31.7777], [35.236, 31.7779], [35.2359, 31.7784], [35.2348, 31.7782]],
-    // Royal Stoa along the south side
-    [[35.23455, 31.77595], [35.23735, 31.77655], [35.2373, 31.7768], [35.2345, 31.7762]],
-    // Antonia
-    [[35.2333, 31.7802], [35.2343, 31.7804], [35.2342, 31.781], [35.2332, 31.7808]],
-    // Herod's palace: two wings with a garden between them
-    [[35.2279, 31.7756], [35.2288, 31.7756], [35.2288, 31.776], [35.2279, 31.776]],
-    [[35.2279, 31.7737], [35.2288, 31.7737], [35.2288, 31.7741], [35.2279, 31.7741]],
-    // The three towers
-    [[35.22785, 31.7762], [35.22805, 31.7762], [35.22805, 31.77637], [35.22785, 31.77637]],
-    [[35.2283, 31.7762], [35.2285, 31.7762], [35.2285, 31.77637], [35.2283, 31.77637]],
-    [[35.22875, 31.7762], [35.22895, 31.7762], [35.22895, 31.77637], [35.22875, 31.77637]],
-];
-
-export const PALACE_GROUNDS = [[35.2278, 31.7736], [35.2289, 31.7736], [35.2289, 31.7761], [35.2278, 31.7761]];
-
-export const SILOAM_POOL = [[35.2348, 31.7703], [35.2354, 31.7703], [35.2354, 31.7708], [35.2349, 31.7708]];
-
-export const STEPPED_STREET = [[35.235, 31.7709], [35.2349, 31.7725], [35.2346, 31.7742], [35.2343, 31.7758]];
-
-export const QUARRY = [[35.229, 31.7776], [35.2301, 31.7774], [35.2307, 31.7781], [35.2306, 31.7789], [35.2294, 31.7791], [35.2288, 31.7784]];
 
 // minScale: only show the label once the map is zoomed in past this many pixels per metre.
 export const LABELS = [

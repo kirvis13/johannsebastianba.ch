@@ -1,65 +1,25 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo, useRef } from 'react';
 import { useLanguage } from '../context/LanguageContext';
 import {
-    BUILDINGS, FIRST_WALL, LABELS, PALACE_GROUNDS, PLACES, QUARRY, ROUTES, SECOND_WALL, SILOAM_POOL,
-    STEPPED_STREET, STOPS, TEMPLE_MOUNT, TERRAIN_SIZE, TRADITION_PLACES, TRADITION_ROUTES, VIEWS, project,
+    DETAIL_RENDERS, LABELS, PLACES, ROUTES, SECOND_WALL, STOPS, TERRAIN_SIZE,
+    TRADITION_PLACES, TRADITION_ROUTES, VIEWS, project,
 } from '../data/passionMap';
-import { curvePath, housesPath, linePath } from '../utils/mapGeometry';
+import { curvePath, linePath } from '../utils/mapGeometry';
+import { useCamera, useSize } from '../utils/useCamera';
 
-const FLIGHT_MS = 1600;
 const TOP_INSET = 48; // pixels covered by the toggle buttons on MapPage
-const ease = (k) => (k < 0.5 ? 4 * k ** 3 : 1 - (-2 * k + 2) ** 3 / 2);
-
-const toCamera = (view) => {
-    const [x, y] = project(view.center);
-    return { x, y, w: view.width, h: view.height };
-};
-
-/** Animates the camera to a view; jumps straight there when the visitor prefers reduced motion. */
-const useCamera = (view) => {
-    const [camera, setCamera] = useState(() => toCamera(view));
-    const current = useRef(camera);
-
-    useEffect(() => {
-        const from = current.current;
-        const to = toCamera(view);
-        const duration = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : FLIGHT_MS;
-        const start = performance.now();
-        let frame;
-        const tick = (now) => {
-            const k = duration ? ease(Math.min(1, Math.max(0, now - start) / duration)) : 1;
-            const mix = (a, b) => a + (b - a) * k;
-            // Zoom is interpolated geometrically so it feels even at every distance
-            const zoom = (a, b) => a * (b / a) ** k;
-            current.current = { x: mix(from.x, to.x), y: mix(from.y, to.y), w: zoom(from.w, to.w), h: zoom(from.h, to.h) };
-            setCamera(current.current);
-            if (k < 1) frame = requestAnimationFrame(tick);
-        };
-        frame = requestAnimationFrame(tick);
-        return () => cancelAnimationFrame(frame);
-    }, [view]);
-
-    return camera;
-};
 
 const DASH = { probable: undefined, uncertain: '9 7', unknown: '1 8' };
 
 const PassionMap = ({ stop, showTradition, showOverview, onSelect }) => {
     const { t } = useLanguage();
     const svgRef = useRef(null);
-    const [size, setSize] = useState({ width: 1000, height: 700 });
-
-    useEffect(() => {
-        const observer = new ResizeObserver(([entry]) => {
-            const { width, height } = entry.contentRect;
-            if (width && height) setSize({ width, height });
-        });
-        observer.observe(svgRef.current);
-        return () => observer.disconnect();
-    }, []);
+    const size = useSize(svgRef);
 
     const viewName = showOverview ? 'overview' : (showTradition && stop.traditionView) || stop.view;
-    const camera = useCamera(VIEWS[viewName]);
+    const view = VIEWS[viewName];
+    const [x, y] = project(view.center);
+    const camera = useCamera({ x, y, w: view.width, h: view.height });
 
     // Pixels per metre: text, lines and markers divide by this to keep a constant size on screen
     const scale = Math.min(size.width / camera.w, (size.height - TOP_INSET) / camera.h);
@@ -67,15 +27,7 @@ const PassionMap = ({ stop, showTradition, showOverview, onSelect }) => {
     const [viewWidth, viewHeight] = [size.width * px, size.height * px];
 
     const shapes = useMemo(() => ({
-        houses: housesPath(),
-        firstWall: linePath(FIRST_WALL),
         secondWall: linePath(SECOND_WALL),
-        templeMount: linePath(TEMPLE_MOUNT, true),
-        buildings: BUILDINGS.map((shape) => linePath(shape, true)).join(''),
-        palace: linePath(PALACE_GROUNDS, true),
-        pool: linePath(SILOAM_POOL, true),
-        street: linePath(STEPPED_STREET),
-        quarry: linePath(QUARRY, true),
         routes: Object.fromEntries(Object.entries(ROUTES).map(([key, route]) => [key, curvePath(route.path)])),
         tradition: TRADITION_ROUTES.map(curvePath),
     }), []);
@@ -86,7 +38,6 @@ const PassionMap = ({ stop, showTradition, showOverview, onSelect }) => {
     const traditionNames = t('map_page.tradition_places');
 
     const route = stop.route && ROUTES[stop.route];
-    const cityOpacity = Math.min(1, Math.max(0.35, scale * 1.6));
 
     const textProps = (fontSize) => ({
         fontSize: fontSize * px,
@@ -109,20 +60,17 @@ const PassionMap = ({ stop, showTradition, showOverview, onSelect }) => {
         >
             <image href="/images/map/terrain.webp" width={TERRAIN_SIZE[0]} height={TERRAIN_SIZE[1]} preserveAspectRatio="none" />
 
-            {/* City */}
-            <path d={shapes.quarry} fill="#d9c79a" fillOpacity={0.28} stroke="#e8d9b0" strokeOpacity={0.5} strokeWidth={px} strokeDasharray={`${3 * px} ${3 * px}`} />
-            <path d={shapes.houses} fill="#d8c49a" stroke="#4a3c24" strokeWidth={1.2} opacity={cityOpacity * 0.55} />
-            <path d={shapes.street} fill="none" stroke="#efe2bf" strokeWidth={9} opacity={cityOpacity} />
-            <path d={shapes.palace} fill="#7d8a52" fillOpacity={0.75} stroke="#efe2bf" strokeWidth={2.5} />
-            <path d={shapes.templeMount} fill="#e9dcb9" stroke="#fff6dc" strokeWidth={4} />
-            <path d={shapes.buildings} fill="#fff4d6" stroke="#7a6232" strokeWidth={2.5} />
-            <path d={shapes.pool} fill="#5f8a94" stroke="#efe2bf" strokeWidth={2.5} />
-            <path d={shapes.firstWall} fill="none" stroke="#3a2e1b" strokeWidth={Math.max(9, 4 * px)} strokeLinejoin="round" />
-            <path d={shapes.firstWall} fill="none" stroke="#f0e0b4" strokeWidth={Math.max(5, 2 * px)} strokeLinejoin="round" />
-            <path d={shapes.secondWall} fill="none" stroke="#f0e0b4" strokeWidth={Math.max(4, 1.8 * px)} strokeDasharray={`${6 * px} ${5 * px}`} />
+            {DETAIL_RENDERS.filter(({ minScale }) => scale >= minScale).map(({ name, west, east, south, north }) => {
+                const [left, top] = project([west, north]);
+                const [right, bottom] = project([east, south]);
+                return <image key={name} href={`/images/map/${name}.webp`} x={left} y={top} width={right - left} height={bottom - top} preserveAspectRatio="none" />;
+            })}
 
             {/* Darken the surroundings slightly so route and markers stand out */}
-            <rect width={TERRAIN_SIZE[0]} height={TERRAIN_SIZE[1]} fill="#120d06" opacity={0.3} pointerEvents="none" />
+            <rect width={TERRAIN_SIZE[0]} height={TERRAIN_SIZE[1]} fill="#120d06" opacity={0.16} pointerEvents="none" />
+
+            <path d={shapes.secondWall} fill="none" stroke="#120d06" strokeOpacity={0.6} strokeWidth={4 * px} strokeDasharray={`${6 * px} ${5 * px}`} />
+            <path d={shapes.secondWall} fill="none" stroke="#fff3cf" strokeWidth={2 * px} strokeDasharray={`${6 * px} ${5 * px}`} />
 
             {LABELS.filter((l) => !(showTradition && l.hideWithTradition) && scale >= (l.minScale || 0) && scale <= (l.maxScale || Infinity)).map((l) => {
                 const [x, y] = project(l.at);
