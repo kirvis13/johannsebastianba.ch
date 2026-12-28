@@ -82,7 +82,7 @@ src/
 scripts/
 ├── prerender.js             # Post-build static HTML prerender + sitemap generation
 ├── render-map.py            # One-off: Blender (bpy) model of the city, renders images/map/{terrain,city,golgotha}.webp
-├── render-scenes.py         # One-off: oblique scene images (Gethsemane by night), reuses the model of render-map.py
+├── render-scenes.py         # One-off: scene images (Gethsemane by night, Golgotha in darkness), reuses the model of render-map.py
 └── compare-translations.js  # One-off EN-lyrics comparison against scripts/fb-reference.txt
 
 public/

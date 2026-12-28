@@ -134,6 +134,12 @@ export default {
                 caption: "Uitzicht vanaf de Olijfberg, rond half elf in de avond. Met Pesach is het bijna volle maan: die staat hier in het zuiden, links buiten beeld. Op het altaar brandt het vuur dat nooit mocht uitgaan (Leviticus 6). De ligging komt uit ons 3D-model. Bomen, terrassen, lampjes en de details van de gebouwen zijn een impressie.",
                 labels: { stoa: "Koninklijke zuilenhal", city: "Bovenstad", temple: "Tempel", antonia: "Antoniaburcht", kidron: "Kidrondal", garden: "Gethsemane" },
             },
+            golgotha: {
+                button: "Uitzicht in de duisternis",
+                alt: "Een rots van kalksteen met drie lege kruisen steekt uit boven een oude steengroeve, onder een donkere wolkenlucht. Daarachter de stadsmuur en de torens van Herodes.",
+                caption: "Uitzicht vanuit de oude steengroeve naar het zuiden, tussen het zesde en het negende uur (Mattheüs 27:45). Mattheüs vertelt niet waardoor het donker werd; de wolken zijn onze keuze. De ligging van rots, muur en torens komt uit ons 3D-model. De hoogte en vorm van de rots zijn een schatting: door latere bouw en verwoesting is de plek sterk veranderd. De lege kruisen, bomen en details zijn een impressie.",
+                labels: { golgotha: "Golgotha", wall: "Stadsmuur", towers: "Torens van Herodes" },
+            },
         },
         tradition_label: "Latere traditie",
         certainty: {
@@ -283,9 +289,9 @@ export default {
                 tradition: "De Via Dolorosa begint bij de Antoniaburcht. Die route groeide pas vanaf de late middeleeuwen, uit de rondgangen van pelgrims.",
             },
             {
-                text: "Vanaf het middaguur is het donker. Rond het negende uur, ongeveer drie uur 's middags, sterft Jezus. In de tempel, een halve kilometer verderop, scheurt het voorhangsel.",
+                text: "Golgotha was waarschijnlijk een rots die in een oude steengroeve was blijven staan. Mattheüs noemt het alleen een *plaats*. Vanaf het middaguur is het donker. Rond het negende uur, ongeveer drie uur 's middags, sterft Jezus. In de tempel, een halve kilometer verderop, scheurt het voorhangsel.",
                 why: "De Heilig Grafkerk staat hier sinds de vierde eeuw. Opgravingen laten zien dat de plek toen buiten de stad lag, maar bewijzen niet dat dit Golgotha is.",
-                tradition: "Sinds de negentiende eeuw wijst men ook een heuvel ten noorden van de Damascuspoort aan, bij het Tuingraf.",
+                tradition: "Het beeld van een hoge berg komt uit latere traditie: rond 333 schrijft een pelgrim over een heuveltje, later heet het de Calvarieberg. Sinds de negentiende eeuw wijst men ook een heuvel ten noorden van de Damascuspoort aan, bij het Tuingraf.",
             },
             {
                 text: "Jozef van Arimathea legt Jezus in zijn eigen nieuwe graf, uitgehouwen in de rots. De volgende dag wordt het verzegeld en bewaakt. Alleen Mattheüs vertelt over die wacht.",

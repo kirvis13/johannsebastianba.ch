@@ -134,6 +134,12 @@ export default {
                 caption: "Vue depuis le mont des Oliviers, vers dix heures et demie du soir. À la Pâque, la lune est presque pleine : elle se trouve ici au sud, hors champ à gauche. Sur l'autel brûle le feu qui ne devait jamais s'éteindre (Lévitique 6). La disposition vient de notre modèle 3D. Arbres, terrasses, lampes et détails des bâtiments sont une évocation.",
                 labels: { stoa: "Portique royal", city: "Ville haute", temple: "Temple", antonia: "Forteresse Antonia", kidron: "Vallée du Cédron", garden: "Gethsémani" },
             },
+            golgotha: {
+                button: "Vue dans les ténèbres",
+                alt: "Un rocher de calcaire portant trois croix vides se dresse au-dessus d'une ancienne carrière, sous un ciel sombre et nuageux. Derrière, le mur de la ville et les tours d'Hérode.",
+                caption: "Vue depuis l'ancienne carrière vers le sud, entre la sixième et la neuvième heure (Matthieu 27:45). Matthieu ne dit pas ce qui causa l'obscurité ; les nuages sont notre choix. La position du rocher, du mur et des tours vient de notre modèle 3D. La hauteur et la forme du rocher sont une estimation : constructions et destructions ultérieures ont beaucoup modifié le lieu. Les croix vides, les arbres et les détails sont une évocation.",
+                labels: { golgotha: "Golgotha", wall: "Mur de la ville", towers: "Tours d'Hérode" },
+            },
         },
         tradition_label: "Tradition ultérieure",
         certainty: {
@@ -283,9 +289,9 @@ export default {
                 tradition: "La Via Dolorosa commence à la forteresse Antonia. Cet itinéraire ne s'est formé qu'à partir de la fin du Moyen Âge, à partir des processions de pèlerins.",
             },
             {
-                text: "À partir de midi, l'obscurité règne. Vers la neuvième heure, environ trois heures de l'après-midi, Jésus meurt. Dans le temple, à un demi-kilomètre de là, le rideau se déchire.",
+                text: "Le Golgotha était sans doute un rocher laissé debout dans une ancienne carrière. Matthieu l'appelle seulement un *lieu*. À partir de midi, l'obscurité règne. Vers la neuvième heure, environ trois heures de l'après-midi, Jésus meurt. Dans le temple, à un demi-kilomètre de là, le rideau se déchire.",
                 why: "L'église du Saint-Sépulcre se dresse ici depuis le IVe siècle. Les fouilles montrent que le lieu était alors hors de la ville, mais ne prouvent pas qu'il s'agit du Golgotha.",
-                tradition: "Depuis le XIXe siècle, on propose aussi une colline au nord de la porte de Damas, près de la Tombe du Jardin.",
+                tradition: "L'image d'une haute colline vient d'une tradition postérieure : vers 333, un pèlerin parle d'une petite colline, puis on l'appelle le mont Calvaire. Depuis le XIXe siècle, on propose aussi une colline au nord de la porte de Damas, près de la Tombe du Jardin.",
             },
             {
                 text: "Joseph d'Arimathée dépose Jésus dans son propre tombeau neuf, taillé dans le roc. Le lendemain, le tombeau est scellé et gardé. Seul Matthieu parle de cette garde.",

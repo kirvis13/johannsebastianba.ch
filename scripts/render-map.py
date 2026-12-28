@@ -96,11 +96,6 @@ def raster(polygon, shape, step):
     return np.array(image).astype(bool)
 
 
-# Old quarry: sunken floor in shallow steps, with the rock of Golgotha left standing
-quarry = raster(QUARRY_AREA.exterior.coords, z.shape, STEP)
-depth = np.clip(distance_transform_edt(quarry) * STEP / 14 + fbm(z.shape, [(9, .5), (4, .3)], 2) * .35 * quarry, 0, 1)
-z -= 7 * np.round(depth * 3) / 3
-z += 9 * np.exp(-(((gx - GOLGOTHA[0]) ** 2 + (gy - GOLGOTHA[1]) ** 2) / 9 ** 2))
 z += fbm(z.shape, [(14, .5), (6, .35)], 1) * .8
 MOUNT_Z = 742 - BASE
 mount_mask = raster(MOUNT, z.shape, STEP)
@@ -110,8 +105,58 @@ for level, drop in ((PALACE, 0), (POOL, 6)):  # levelled palace terrace, excavat
     z[area] = np.median(z[area]) - drop
 
 
+# Old quarry: rectangular cuts going down in steps, with the rock of Golgotha left standing in the middle.
+# That rock is what the excavations point to; its size, and the depth of the quarry, are estimates.
+QUARRY_DEPTH, ROCK_RISE, BED = 5, 9.5, 1.45  # metres; BED = thickness of the limestone layers in the rock
+qx0, qy0, qx1, qy1 = QUARRY_AREA.buffer(10).bounds
+lattice = np.random.default_rng(33).normal(size=(64, 64))
+dug = np.array([[QUARRY_AREA.exterior.distance(Point(x, y)) * (1 if QUARRY_AREA.contains(Point(x, y)) else -1)
+                 for x in np.arange(qx0, qx1 + 2, 2)] for y in np.arange(qy0, qy1 + 2, 2)])
+
+
+def noise(x, y, scale, seed):
+    """Smooth noise at any position, so every mesh and texture sees the same shapes."""
+    return map_coordinates(lattice, [y / scale + 7.3 * seed, x / scale + 11.9 * seed], order=3, mode="grid-wrap")
+
+
+def quarry_relief(x, y):
+    """Height of the quarry and the rock relative to the original hillside, 0 outside the quarry."""
+    x, y = np.asarray(x, float), np.asarray(y, float)
+    out = np.zeros(x.shape)
+    near_ = (x > qx0) & (x < qx1) & (y > qy0) & (y < qy1)
+    x, y = x[near_], y[near_]
+    wx, wy = x + .45 * noise(x, y, 2.6, 1) + .12 * noise(x, y, .8, 2), y + .45 * noise(x, y, 2.6, 3) + .12 * noise(x, y, .8, 4)
+    a = math.radians(-13)
+    u_, v_ = wx * math.cos(a) + wy * math.sin(a), -wx * math.sin(a) + wy * math.cos(a)
+    row_ = np.floor(v_ / 5.2)
+    shift = lattice[row_.astype(int) % 64, 5] * 3
+    col_ = np.floor((u_ + shift) / 7.5)
+    chance = lattice[row_.astype(int) % 64, col_.astype(int) % 64]
+    cu, cv = (col_ + .5) * 7.5 - shift, (row_ + .5) * 5.2
+    bx, by = cu * math.cos(a) - cv * math.sin(a), cu * math.sin(a) + cv * math.cos(a)
+    inside = map_coordinates(dug, [(by - qy0) / 2, (bx - qx0) / 2], order=1, mode="nearest")
+    level = np.clip(np.round((inside + 2.5 * chance) / 5), 0, 3) / 3
+    cut = -QUARRY_DEPTH * level + (.22 * chance + .25 * noise(x, y, 9, 5)) * (level > 0)
+    # The rock: steep to the north and east, a rough ramp on the south-west side
+    dx, dy = x - GOLGOTHA[0], y - GOLGOTHA[1]
+    angle = np.arctan2(dy, dx)
+    ramp = np.clip(np.cos(angle - math.radians(215)), 0, 1) ** 3
+    edge = np.hypot(dx / 9.5, dy / 7.5) * (1 + .13 * noise(x, y, 5, 6) + .05 * noise(x, y, 1.7, 7))
+    rise = np.clip((1.28 - edge) / (.52 + .75 * ramp), 0, 1) ** .75 * ROCK_RISE
+    band_ = rise / BED + .22 * noise(x, y, 6, 8)
+    layered = (np.floor(band_) + np.clip((band_ % 1 - .55) / .45, 0, 1)) * BED
+    rock_ = np.where(rise > .05, .3 * rise + .7 * np.clip(layered, 0, None) + .30 * noise(x, y, 2.2, 9) + .13 * noise(x, y, .7, 10), 0)
+    out[near_] = cut + np.clip(rock_, 0, None) * np.clip(rise / .6, 0, 1)
+    return out
+
+
+hillside = z.copy()
+z[raster(QUARRY_AREA.exterior.coords, z.shape, STEP)] -= QUARRY_DEPTH + 4  # hidden below the finer quarry mesh
+
+
 def height(x, y):
-    return map_coordinates(z, [np.atleast_1d(-np.asarray(y) / STEP), np.atleast_1d(np.asarray(x) / STEP)], order=1, mode="nearest")
+    x, y = np.atleast_1d(np.asarray(x, float)), np.atleast_1d(np.asarray(y, float))
+    return map_coordinates(hillside, [-y / STEP, x / STEP], order=1, mode="nearest") + quarry_relief(x, y)
 
 
 # --- Ground colour, painted at 2 m per pixel --------------------------------------------------
@@ -237,6 +282,20 @@ index = np.arange(nx * ny).reshape(ny, nx)
 quads = np.stack([index[:-1, :-1], index[1:, :-1], index[1:, 1:], index[:-1, 1:]], -1).reshape(-1, 4)
 add_mesh("terrain", np.c_[gx.ravel(), gy.ravel(), z.ravel()], quads, material("ground", image=texture, noise=.10, noise_scale=.6),
          uv=np.c_[gx.ravel() / W, 1 + gy.ravel() / H], smooth=True)
+
+
+# The quarry itself, at a finer resolution than the terrain
+QUARRY_CELL = .3
+fx, fy = np.meshgrid(np.arange(qx0, qx1, QUARRY_CELL), np.arange(qy0, qy1, QUARRY_CELL))
+fz = height(fx.ravel(), fy.ravel()).reshape(fx.shape) + .08
+steep = np.hypot(*np.gradient(gaussian_filter(fz, 1), QUARRY_CELL))
+quarry_tint = np.stack([map_coordinates(ground[..., k], [-fy / TEX, fx / TEX], order=1) for k in range(3)], -1)
+on_rock = np.clip((1.5 - np.hypot((fx - GOLGOTHA[0]) / 9.5, (fy - GOLGOTHA[1]) / 7.5)) / .25, 0, 1)
+quarry_tint = mix(quarry_tint, (.50, .425, .315), np.maximum(np.clip(steep - .5, 0, 1), on_rock) * .95)
+index = np.arange(fx.size).reshape(fx.shape)
+quads = np.stack([index[:-1, :-1], index[:-1, 1:], index[1:, 1:], index[1:, :-1]], -1).reshape(-1, 4)
+add_mesh("quarry", np.c_[fx.ravel(), fy.ravel(), fz.ravel()], quads, material("quarry", attribute=True, noise=.12, noise_scale=1.5),
+         tints=np.clip(quarry_tint[:-1, :-1].reshape(-1, 3), 0, 1))
 
 
 class Boxes:
@@ -406,11 +465,11 @@ m = Boxes()
 def wall_line(line, width, rise, spacing, colour, tower=9):
     dense = np.array(LineString(line).segmentize(4).coords)
     opening = unary_union([Point(*gate).buffer(4.5) for gate in GATES])
-    for a, b in zip(dense, dense[1:]):
+    for k, (a, b) in enumerate(zip(dense, dense[1:])):
         if LineString([a, b]).intersects(opening):
             continue
         d = (b - a) / np.linalg.norm(b - a)
-        n = np.array([-d[1], d[0]]) * width / 2
+        n = np.array([-d[1], d[0]]) * (width / 2 + .04 * (k % 2))  # overlapping pieces must not share a face
         h = height([a[0], b[0]], [a[1], b[1]])
         m.add([a - n - d, b - n + d, b + n + d, a + n - d], h.min() - 8, h.mean() + rise, colour, colour * 1.05, 1.1)
     path = LineString(line)

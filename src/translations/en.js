@@ -134,6 +134,12 @@ export default {
                 caption: "View from the Mount of Olives, around half past ten in the evening. At Passover the moon is almost full: here it stands in the south, out of frame to the left. On the altar burns the fire that was never allowed to go out (Leviticus 6). The layout comes from our 3D model. Trees, terraces, lamps and the details of the buildings are an impression.",
                 labels: { stoa: "Royal Stoa", city: "Upper City", temple: "Temple", antonia: "Antonia Fortress", kidron: "Kidron Valley", garden: "Gethsemane" },
             },
+            golgotha: {
+                button: "View in the darkness",
+                alt: "A limestone rock with three empty crosses rises above an old quarry under a dark, clouded sky. Behind it the city wall and the towers of Herod.",
+                caption: "View from the old quarry towards the south, between the sixth and the ninth hour (Matthew 27:45). Matthew does not say what caused the darkness; the clouds are our choice. The position of rock, wall and towers comes from our 3D model. The height and shape of the rock are an estimate: later building and destruction changed the site a great deal. The empty crosses, trees and details are an impression.",
+                labels: { golgotha: "Golgotha", wall: "City wall", towers: "Towers of Herod" },
+            },
         },
         tradition_label: "Later tradition",
         certainty: {
@@ -283,9 +289,9 @@ export default {
                 tradition: "The Via Dolorosa starts at the Antonia Fortress. That route only took shape from the late Middle Ages, out of the processions of pilgrims.",
             },
             {
-                text: "From midday there is darkness. Around the ninth hour, about three in the afternoon, Jesus dies. In the temple, half a kilometre away, the curtain is torn.",
+                text: "Golgotha was probably a rock left standing in an old quarry. Matthew only calls it a *place*. From midday there is darkness. Around the ninth hour, about three in the afternoon, Jesus dies. In the temple, half a kilometre away, the curtain is torn.",
                 why: "The Church of the Holy Sepulchre has stood here since the fourth century. Excavations show the place was outside the city at the time, but do not prove that this is Golgotha.",
-                tradition: "Since the nineteenth century a hill north of the Damascus Gate, near the Garden Tomb, has also been proposed.",
+                tradition: "The image of a high hill comes from later tradition: around 333 a pilgrim writes of a small hill, and later it is called Mount Calvary. Since the nineteenth century a hill north of the Damascus Gate, near the Garden Tomb, has also been proposed.",
             },
             {
                 text: "Joseph of Arimathea lays Jesus in his own new tomb, cut into the rock. The next day it is sealed and guarded. Only Matthew tells of that guard.",
