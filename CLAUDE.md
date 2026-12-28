@@ -50,14 +50,14 @@ src/
 │   ├── cityPlan.json        # /map walls, gates, streets and routes, shared with scripts/render-map.py
 │   ├── passionMap.js        # /map places, camera views, labels, extents of the 3D renders
 │   ├── sceneViews.js        # /map oblique 3D images per stop, with label positions
-│   └── bachMap.js           # Numbered annotations on the 1584 Adrichem map (pixel positions)
+│   └── bachMap.js           # Numbered annotations, layers and German legend quotes on Seutter's map of c. 1730
 ├── components/              # Reusable UI components
 │   ├── DetailsPanel.jsx     # Lyrics / interpretation / trivia display
 │   ├── InterpretationPanel.jsx
 │   ├── PlayerHeader.jsx     # Navigation bar
 │   ├── VideoPlayer.jsx      # YouTube sync wrapper (polls playback time at 250ms)
 │   ├── PassionMap.jsx       # SVG map over 3D renders, fixed camera views, used on MapPage
-│   ├── BachMap.jsx          # Annotated 1584 map ("Jerusalem in Bach's day"), used on MapPage
+│   ├── BachMap.jsx          # Annotated Seutter map of c. 1730 ("Jerusalem in Bach's day"), pan/zoom, used on MapPage
 │   ├── SceneView.jsx        # Oblique 3D scene image with place names, used on MapPage
 │   ├── MiniPlayer.jsx       # Fragment player used on DiscoverPage
 │   ├── Layout.jsx
@@ -205,4 +205,5 @@ Total translatable content: ~43,500 words. LLM translation is suitable for all c
 - Chapter URLs use `titleToSlug` from `src/utils/slugify.js` — prerender and app must stay in sync, so never duplicate this function
 - `textFormatter.jsx` renders markdown-style bold/italic in translation strings (uses `**bold**`, `*italic*`)
 - `/map` follows Matthew only: details from other gospels or later tradition go in a stop's `tradition` text, never in `text`. All coordinates are estimates
+- `LEGEND_QUOTES` in `bachMap.js` are transcribed from the print and stay in German in every language; do not alter them without checking the Library of Congress scan. Points in `bachMap.js` and `map_page.bach.places` share their order
 - `TERRAIN` and `DETAIL_RENDERS` in `passionMap.js` must match the extents in `scripts/render-map.py`; changing `cityPlan.json` means re-rendering. The script stops if a route runs through a house or crosses the wall away from a gate (`--check` tests this without rendering)

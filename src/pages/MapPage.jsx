@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, Play } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
@@ -8,7 +8,7 @@ import BachMap from '../components/BachMap';
 import SceneView from '../components/SceneView';
 import { PLACES, ROUTES, STOPS } from '../data/passionMap';
 import { SCENE_VIEWS } from '../data/sceneViews';
-import { BACH_PLACES } from '../data/bachMap';
+import { BACH_PLACES, LAYER_COLORS, LEGEND_QUOTES } from '../data/bachMap';
 import { SITE_URL } from '../config/project';
 import { formatText } from '../utils/textFormatter';
 import { titleToSlug } from '../utils/slugify';
@@ -30,6 +30,8 @@ const MapPage = ({ chapters: indexChapters = [] }) => {
     const [showSceneView, setShowSceneView] = useState(false);
 
     const [bachIndex, setBachIndex] = useState(null); // null = whole map
+    const bachTextRef = useRef(null);
+    const [bachLayers, setBachLayers] = useState({ route: true, other: false, wrong: false });
 
     const stop = STOPS.find((s) => String(s.id) === searchParams.get('scene')) || STOPS[0];
     const story = t('story_page.chapters').find((c) => c.id === stop.id);
@@ -50,10 +52,30 @@ const MapPage = ({ chapters: indexChapters = [] }) => {
     };
 
     const bachPlace = BACH_PLACES[bachIndex];
-    const bachTexts = t('map_page.bach.places');
+    const bachText = bachPlace && t('map_page.bach.places')[bachIndex];
+    /** Selects a point on Seutter's map; the twelve scenes keep the map of the year 30 on the same stop. */
+    const selectBach = (index) => {
+        setBachIndex(index);
+        const layer = BACH_PLACES[index]?.layer;
+        if (layer === 'matthew') setSearchParams({ scene: String(index + 1) }, { replace: true });
+        else if (layer) setBachLayers((layers) => ({ ...layers, [layer]: true }));
+    };
+    const toggleLayer = (layer) => {
+        if (bachPlace?.layer === layer) setBachIndex(null);
+        setBachLayers((layers) => ({ ...layers, [layer]: !layers[layer] }));
+    };
+    const bachNeighbour = (step) => {
+        if (!bachPlace) return step > 0 ? 0 : -1;
+        return BACH_PLACES[bachIndex + step]?.layer === bachPlace.layer ? bachIndex + step : -1;
+    };
     const stepBach = (step) => {
-        const next = bachIndex === null ? (step > 0 ? 0 : -1) : bachIndex + step;
-        if (BACH_PLACES[next]) setBachIndex(next);
+        const next = bachNeighbour(step);
+        if (next >= 0) selectBach(next);
+    };
+    const toggleBach = () => {
+        // Opens on the scene the visitor is following, or on the introduction
+        setBachIndex(searchParams.has('scene') ? stop.id - 1 : null);
+        setShowBachView((v) => !v);
     };
 
     useEffect(() => {
@@ -99,19 +121,21 @@ const MapPage = ({ chapters: indexChapters = [] }) => {
             {/* Map */}
             <div className="sticky top-0 z-10 h-[46vh] lg:relative lg:h-full lg:flex-1 min-w-0 overflow-hidden border-b lg:border-b-0 lg:border-r border-white/10">
                 {showBachView ? (
-                    <BachMap selected={bachIndex} onSelect={setBachIndex} />
+                    <BachMap selected={bachIndex} layers={bachLayers} onSelect={selectBach} />
                 ) : inScene ? (
                     <SceneView view={stop.sceneView} />
                 ) : (
                     <PassionMap stop={stop} showTradition={showTradition} showOverview={showOverview} showEvidence={showEvidence} onSelect={goTo} />
                 )}
-                <div className="absolute top-3 left-3 right-3 flex flex-wrap gap-2">
+                <div className={`absolute top-3 left-3 flex flex-wrap gap-2 ${showBachView ? 'right-14 sm:right-40' : 'right-3'}`}>
                     {!showBachView && stop.sceneView && toggle(sceneText.button, inScene, () => setShowSceneView((v) => !v))}
                     {onMap && toggle(t('map_page.toggle_overview'), showOverview, () => setShowOverview((v) => !v))}
                     {onMap && toggle(t('map_page.toggle_tradition'), showTradition, () => setShowTradition((v) => !v))}
                     {onMap && toggle(t('map_page.toggle_evidence'), showEvidence, () => setShowEvidence((v) => !v))}
-                    {toggle(t('map_page.toggle_bach'), showBachView, () => { setBachIndex(null); setShowBachView((v) => !v); })}
-                    {showBachView && bachPlace && toggle(t('map_page.bach.whole_map'), false, () => setBachIndex(null))}
+                    {toggle(t('map_page.toggle_bach'), showBachView, toggleBach)}
+                    {showBachView && toggle(t('map_page.bach.route'), bachLayers.route, () => toggleLayer('route'))}
+                    {showBachView && toggle(t('map_page.bach.layers.other'), bachLayers.other, () => toggleLayer('other'))}
+                    {showBachView && toggle(t('map_page.bach.layers.wrong'), bachLayers.wrong, () => toggleLayer('wrong'))}
                 </div>
             </div>
 
@@ -140,32 +164,40 @@ const MapPage = ({ chapters: indexChapters = [] }) => {
 
                 {showBachView ? (
                     <>
-                        <section aria-live="polite" className="space-y-4">
+                        <section ref={bachTextRef} aria-live="polite" className="space-y-4 scroll-mt-[calc(46vh+1rem)] lg:scroll-mt-6">
                             {bachPlace ? (
                                 <>
                                     <div>
-                                        <div className="text-sm italic font-serif text-mp-gold/80">{bachTexts[bachIndex].latin}</div>
-                                        <h2 className="text-xl font-serif text-white mt-1">{bachIndex + 1}. {bachTexts[bachIndex].name}</h2>
-                                        <div className={`text-sm mt-1 ${bachPlace.inMatthew ? 'text-mp-gold' : 'text-[#c6dcf4]'}`}>
-                                            {t(bachPlace.inMatthew ? 'map_page.bach.in_matthew' : 'map_page.bach.not_in_matthew')}
+                                        <div className="text-sm" style={{ color: LAYER_COLORS[bachPlace.layer] }}>{t(`map_page.bach.layers.${bachPlace.layer}`)}</div>
+                                        <h2 className="text-xl font-serif text-white mt-1">{bachPlace.layer === 'matthew' && `${bachPlace.mark}. `}{bachText.name}</h2>
+                                        <div className="text-sm text-neutral-400 mt-1">
+                                            {bachText.source || `${t('map_page.gospel')} ${stop.verses}`}, {t('map_page.bach.number').replace('{n}', bachPlace.number)}
                                         </div>
                                     </div>
-                                    <p className="leading-relaxed text-neutral-300">{formatText(bachTexts[bachIndex].text)}</p>
-                                    <div className="border-l-2 border-mp-gold/50 pl-4 text-sm leading-relaxed text-neutral-400">
-                                        <strong className="block text-neutral-200 font-medium">{t('map_page.bach.now_label')}</strong>
-                                        {formatText(bachTexts[bachIndex].now)}
-                                    </div>
+                                    {bachText.quote && (
+                                        <blockquote>
+                                            <p lang="de" className="font-serif italic text-lg leading-snug text-neutral-100">„{LEGEND_QUOTES[bachIndex]}“</p>
+                                            <p className="text-sm text-neutral-400 mt-1.5">{bachText.quote}</p>
+                                        </blockquote>
+                                    )}
+                                    <p className="leading-relaxed text-neutral-300">{formatText(bachText.text)}</p>
+                                    {bachText.now && (
+                                        <div className="border-l-2 border-mp-gold/50 pl-4 text-sm leading-relaxed text-neutral-400">
+                                            <strong className="block text-neutral-200 font-medium">{t('map_page.bach.now_label')}</strong>
+                                            {formatText(bachText.now)}
+                                        </div>
+                                    )}
                                     <div className="flex items-center gap-2 pt-1">
                                         <button
-                                            onClick={() => goTo(bachPlace.stop)}
+                                            onClick={() => goTo(stop.id)}
                                             className="flex-1 px-4 py-2.5 rounded-full border border-mp-gold/40 bg-mp-gold/10 hover:bg-mp-gold/30 text-mp-gold text-sm transition-colors"
                                         >
                                             {t('map_page.bach.compare')}
                                         </button>
-                                        <button onClick={() => stepBach(-1)} disabled={bachIndex === 0} aria-label={t('previous')} className="p-2.5 rounded-full border border-white/15 hover:border-mp-gold hover:text-mp-gold disabled:opacity-30 disabled:pointer-events-none">
+                                        <button onClick={() => stepBach(-1)} disabled={bachNeighbour(-1) < 0} aria-label={t('previous')} className="p-2.5 rounded-full border border-white/15 hover:border-mp-gold hover:text-mp-gold disabled:opacity-30 disabled:pointer-events-none">
                                             <ChevronLeft size={18} />
                                         </button>
-                                        <button onClick={() => stepBach(1)} disabled={bachIndex === BACH_PLACES.length - 1} aria-label={t('next')} className="p-2.5 rounded-full border border-white/15 hover:border-mp-gold hover:text-mp-gold disabled:opacity-30 disabled:pointer-events-none">
+                                        <button onClick={() => stepBach(1)} disabled={bachNeighbour(1) < 0} aria-label={t('next')} className="p-2.5 rounded-full border border-white/15 hover:border-mp-gold hover:text-mp-gold disabled:opacity-30 disabled:pointer-events-none">
                                             <ChevronRight size={18} />
                                         </button>
                                     </div>
@@ -177,28 +209,37 @@ const MapPage = ({ chapters: indexChapters = [] }) => {
                                 </>
                             )}
                         </section>
-                        <nav aria-label={t('map_page.bach.places_label')} className="border-t border-white/10 pt-5">
-                            <h3 className="text-sm text-neutral-200 mb-2">{t('map_page.bach.places_label')}</h3>
-                            <ol className="grid sm:grid-cols-2 gap-x-3">
-                                {BACH_PLACES.map((place, i) => (
-                                    <li key={place.key}>
-                                        <button
-                                            onClick={() => setBachIndex(i)}
-                                            aria-current={i === bachIndex ? 'true' : undefined}
-                                            className={`w-full flex items-start gap-2 py-1.5 text-left text-sm transition-colors hover:text-mp-gold ${i === bachIndex ? 'text-mp-gold' : 'text-neutral-400'}`}
-                                        >
-                                            <span className={`w-5 text-right flex-shrink-0 ${place.inMatthew ? 'text-mp-gold' : 'text-[#a9c8ea]'}`}>{i + 1}</span>
-                                            {bachTexts[i].name}
-                                        </button>
-                                    </li>
-                                ))}
-                            </ol>
-                            <p className="text-xs text-neutral-400 mt-3 leading-relaxed">{t('map_page.bach.legend')}</p>
-                            <p className="text-xs text-neutral-400 mt-2">
+                        {['matthew', 'other', 'wrong'].map((layer) => (
+                            <nav key={layer} aria-label={t(`map_page.bach.layers.${layer}`)} className="border-t border-white/10 pt-5">
+                                <h3 className="text-sm text-neutral-200 mb-2">{t(`map_page.bach.layers.${layer}`)}</h3>
+                                <ul className="grid sm:grid-cols-2 gap-x-3">
+                                    {BACH_PLACES.map((place, i) => place.layer === layer && (
+                                        <li key={place.at.join()}>
+                                            <button
+                                                onClick={() => {
+                                                    selectBach(i);
+                                                    bachTextRef.current.scrollIntoView();
+                                                }}
+                                                aria-current={i === bachIndex ? 'true' : undefined}
+                                                className={`w-full flex items-start gap-2 py-1.5 text-left text-sm transition-colors hover:text-mp-gold ${i === bachIndex ? 'text-mp-gold' : 'text-neutral-400'}`}
+                                            >
+                                                <span className="w-5 text-right flex-shrink-0" style={{ color: LAYER_COLORS[layer] }}>{place.mark}</span>
+                                                {t('map_page.bach.places')[i].name}
+                                            </button>
+                                        </li>
+                                    ))}
+                                </ul>
+                            </nav>
+                        ))}
+                        <div className="border-t border-white/10 pt-5 text-xs text-neutral-400 leading-relaxed space-y-3">
+                            <p>{t('map_page.bach.route_note')}</p>
+                            <p><strong className="block text-neutral-200 font-medium">{t('map_page.bach.language_title')}</strong>{t('map_page.bach.language_note')}</p>
+                            <p>
                                 {t('map_page.bach.credit')}{' '}
-                                <a href="/images/map/adrichom-1584.webp" target="_blank" rel="noreferrer" className="underline hover:text-mp-gold">{t('map_page.bach.enlarge')}</a>
+                                <a href="https://www.loc.gov/item/2010587005/" target="_blank" rel="noreferrer" className="underline hover:text-mp-gold">{t('map_page.bach.source_link')}</a>{' · '}
+                                <a href="/images/map/seutter-1730.webp" target="_blank" rel="noreferrer" className="underline hover:text-mp-gold">{t('map_page.bach.enlarge')}</a>
                             </p>
-                        </nav>
+                        </div>
                     </>
                 ) : (
                     <section aria-live="polite" className="space-y-4">
