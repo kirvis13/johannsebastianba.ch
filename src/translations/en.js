@@ -134,6 +134,12 @@ export default {
                 caption: "View from the Mount of Olives, around half past ten in the evening. At Passover the moon is almost full: here it stands in the south, out of frame to the left. On the altar burns the fire that was never allowed to go out (Leviticus 6). The layout comes from our 3D model. Trees, terraces, lamps and the details of the buildings are an impression.",
                 labels: { stoa: "Royal Stoa", city: "Upper City", temple: "Temple", antonia: "Antonia Fortress", kidron: "Kidron Valley", garden: "Gethsemane" },
             },
+            praetorium: {
+                button: "View in the morning",
+                alt: "A paved square in the morning light, with a columned gate and a high limestone wall. In front of the wall stands a stone platform with an empty folding chair, a table with a bronze basin and a towel.",
+                caption: "View across the square in front of Herod's palace, early in the morning, towards the north-west. On the platform stand the empty judgment seat (Matthew 27:19) and the basin in which Pilate washes his hands (27:24). Flavius Josephus describes a wall of thirty cubits with towers, porticoes, gardens and a judgment seat in front of the palace. Almost nothing is left of the building itself: gate, platform, square and objects are an impression. The position of the square and the towers comes from our 3D model.",
+                labels: { gate: "Palace gate", seat: "Judgment seat", towers: "Tower of Herod" },
+            },
             golgotha: {
                 button: "View in the darkness",
                 alt: "A limestone rock with three empty crosses rises above an old quarry under a dark, clouded sky. Behind it the city wall and the towers of Herod.",

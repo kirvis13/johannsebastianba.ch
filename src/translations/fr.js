@@ -134,6 +134,12 @@ export default {
                 caption: "Vue depuis le mont des Oliviers, vers dix heures et demie du soir. À la Pâque, la lune est presque pleine : elle se trouve ici au sud, hors champ à gauche. Sur l'autel brûle le feu qui ne devait jamais s'éteindre (Lévitique 6). La disposition vient de notre modèle 3D. Arbres, terrasses, lampes et détails des bâtiments sont une évocation.",
                 labels: { stoa: "Portique royal", city: "Ville haute", temple: "Temple", antonia: "Forteresse Antonia", kidron: "Vallée du Cédron", garden: "Gethsémani" },
             },
+            praetorium: {
+                button: "Vue au matin",
+                alt: "Une place dallée dans la lumière du matin, avec une porte à colonnes et un haut mur de calcaire. Devant le mur, une estrade de pierre porte un siège pliant vide, une table avec un bassin de bronze et une serviette.",
+                caption: "Vue sur la place devant le palais d'Hérode, tôt le matin, vers le nord-ouest. Sur l'estrade se trouvent le siège de juge, vide (Matthieu 27:19), et le bassin où Pilate se lave les mains (27:24). Flavius Josèphe décrit un mur de trente coudées avec des tours, des portiques, des jardins et un tribunal devant le palais. Il ne reste presque rien du bâtiment : porte, estrade, place et objets sont une évocation. La position de la place et des tours vient de notre modèle 3D.",
+                labels: { gate: "Porte du palais", seat: "Siège du juge", towers: "Tour d'Hérode" },
+            },
             golgotha: {
                 button: "Vue dans les ténèbres",
                 alt: "Un rocher de calcaire portant trois croix vides se dresse au-dessus d'une ancienne carrière, sous un ciel sombre et nuageux. Derrière, le mur de la ville et les tours d'Hérode.",

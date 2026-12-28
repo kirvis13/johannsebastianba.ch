@@ -134,6 +134,12 @@ export default {
                 caption: "Uitzicht vanaf de Olijfberg, rond half elf in de avond. Met Pesach is het bijna volle maan: die staat hier in het zuiden, links buiten beeld. Op het altaar brandt het vuur dat nooit mocht uitgaan (Leviticus 6). De ligging komt uit ons 3D-model. Bomen, terrassen, lampjes en de details van de gebouwen zijn een impressie.",
                 labels: { stoa: "Koninklijke zuilenhal", city: "Bovenstad", temple: "Tempel", antonia: "Antoniaburcht", kidron: "Kidrondal", garden: "Gethsemane" },
             },
+            praetorium: {
+                button: "Uitzicht in de ochtend",
+                alt: "Een geplaveid plein in het ochtendlicht, met een zuilenpoort en een hoge muur van kalksteen. Voor de muur staat een stenen podium met een lege vouwstoel, een tafel met een bronzen waskom en een handdoek.",
+                caption: "Uitzicht over het plein voor het paleis van Herodes, vroeg in de ochtend, naar het noordwesten. Op het podium staan de lege rechterstoel (Mattheüs 27:19) en de waskom waarin Pilatus zijn handen wast (27:24). Flavius Josephus beschrijft een muur van dertig el met torens, zuilengangen, tuinen en een rechterstoel vóór het paleis. Van het gebouw zelf is bijna niets over: poort, podium, plein en voorwerpen zijn een impressie. De plek van plein en torens komt uit ons 3D-model.",
+                labels: { gate: "Poort van het paleis", seat: "Rechterstoel", towers: "Toren van Herodes" },
+            },
             golgotha: {
                 button: "Uitzicht in de duisternis",
                 alt: "Een rots van kalksteen met drie lege kruisen steekt uit boven een oude steengroeve, onder een donkere wolkenlucht. Daarachter de stadsmuur en de torens van Herodes.",

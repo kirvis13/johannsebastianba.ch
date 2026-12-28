@@ -83,6 +83,7 @@ scripts/
 ├── prerender.js             # Post-build static HTML prerender + sitemap generation
 ├── render-map.py            # One-off: Blender (bpy) model of the city, renders images/map/{terrain,city,golgotha}.webp
 ├── render-scenes.py         # One-off: scene images (Gethsemane by night, Golgotha in darkness), reuses the model of render-map.py
+├── render-praetorium.py     # One-off: scene image of the square before Herod's palace (stops 8 and 9), scanned CC0 textures from Poly Haven
 └── compare-translations.js  # One-off EN-lyrics comparison against scripts/fb-reference.txt
 
 public/
