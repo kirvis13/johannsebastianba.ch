@@ -44,7 +44,7 @@ function buildRoutes() {
     const indexPath = join(DIST_DIR, 'data/index.json');
     const indexData = JSON.parse(readFileSync(indexPath, 'utf-8'));
     const chapterRoutes = indexData.chapters.map(c => `/play/${titleToSlug(c.title)}`);
-    return ['/', '/discover', '/story', '/about', '/concert', '/colophon', ...chapterRoutes];
+    return ['/', '/discover', '/story', '/map', '/about', '/concert', '/colophon', ...chapterRoutes];
 }
 
 const ROUTES = buildRoutes();
@@ -171,6 +171,7 @@ function generateSitemap() {
         { loc: '/', priority: '1.0', changefreq: 'monthly' },
         { loc: '/discover', priority: '0.9', changefreq: 'monthly' },
         { loc: '/story', priority: '0.9', changefreq: 'monthly' },
+        { loc: '/map', priority: '0.9', changefreq: 'monthly' },
         { loc: '/about', priority: '0.7', changefreq: 'monthly' },
         { loc: '/colophon', priority: '0.5', changefreq: 'yearly' },
     ];

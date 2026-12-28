@@ -26,6 +26,13 @@ export const projectConfig = {
             inMenu: true
         },
         {
+            id: 'map',
+            path: 'map',
+            component: 'MapPage',
+            label: { en: 'Map', nl: 'Kaart', de: 'Karte', fr: 'Carte' },
+            inMenu: true
+        },
+        {
             id: 'player',
             path: 'play/:chapterSlug',
             component: 'PlayerPage',

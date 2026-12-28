@@ -46,12 +46,14 @@ src/
 │   ├── project.js           # Route definitions + nav labels + SITE_URL
 │   └── componentMap.js      # Lazy-loaded page components
 ├── data/
-│   └── glossary.js          # Musical term definitions (EN, NL)
+│   ├── glossary.js          # Musical term definitions (EN, NL)
+│   └── passionMap.js        # /map geometry: places, routes, camera views, schematic city
 ├── components/              # Reusable UI components
 │   ├── DetailsPanel.jsx     # Lyrics / interpretation / trivia display
 │   ├── InterpretationPanel.jsx
 │   ├── PlayerHeader.jsx     # Navigation bar
 │   ├── VideoPlayer.jsx      # YouTube sync wrapper (polls playback time at 250ms)
+│   ├── PassionMap.jsx       # SVG map with fixed camera views, used on MapPage
 │   ├── MiniPlayer.jsx       # Fragment player used on DiscoverPage
 │   ├── Layout.jsx
 │   ├── SEO.jsx
@@ -61,16 +63,19 @@ src/
 │   ├── PlayerPage.jsx       # Main player with sync (slug URLs: /play/<title-slug>)
 │   ├── DiscoverPage.jsx     # Musical structures explained
 │   ├── StoryTimeline.jsx    # Passion story timeline
+│   ├── MapPage.jsx          # Map of Jerusalem c. 30 CE, 12 stops (/map?scene=1..12)
 │   ├── ConcertPage.jsx      # Distraction-free mode
 │   ├── AboutPage.jsx        # About Bach
 │   └── AboutProjectPage.jsx # Colophon
 └── utils/
     ├── textFormatter.jsx    # Markdown-like text rendering (**bold**, *italic*)
     ├── parseLyrics.js       # Splits lyrics into { speaker, content } segments
+    ├── mapGeometry.js       # SVG path helpers for PassionMap
     └── slugify.js           # titleToSlug — single source of truth, also used by scripts/prerender.js
 
 scripts/
 ├── prerender.js             # Post-build static HTML prerender + sitemap generation
+├── render-map-terrain.py    # One-off: renders images/map/terrain.webp from Copernicus DEM
 └── compare-translations.js  # One-off EN-lyrics comparison against scripts/fb-reference.txt
 
 public/
@@ -108,6 +113,7 @@ One file per language (`en.js`, `nl.js`, `fr.js`, `de.js`), combined in `index.j
 - `anatomy` — "Anatomy of a Masterpiece" scroll section (5 stages)
 - `intro_page` — intro/guide page content
 - `story_page` — story timeline chapters (12 scenes, 2 parts)
+- `map_page` — map stops, legend, place names (titles, times and listen links are reused from `story_page.chapters`)
 - `guide_page` — listening guide (forms, halo, O Haupt variations)
 - `discover_page` — discovery sections (ritual, soundscape, building blocks, hidden codes)
 
@@ -191,3 +197,5 @@ Total translatable content: ~43,500 words. LLM translation is suitable for all c
 - Video sync driven by YouTube player timestamps matched against `index.json` `start` values; chapter URLs auto-advance while playing
 - Chapter URLs use `titleToSlug` from `src/utils/slugify.js` — prerender and app must stay in sync, so never duplicate this function
 - `textFormatter.jsx` renders markdown-style bold/italic in translation strings (uses `**bold**`, `*italic*`)
+- `/map` follows Matthew only: details from other gospels or later tradition go in a stop's `tradition` text, never in `text`. All coordinates are estimates
+- `TERRAIN` in `passionMap.js` must match the extent in `scripts/render-map-terrain.py`

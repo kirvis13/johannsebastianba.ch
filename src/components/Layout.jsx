@@ -35,12 +35,12 @@ const Layout = () => {
                 </Link>
 
                 {/* Center: Navigation (desktop only) */}
-                <div className="hidden md:flex items-center space-x-8">
+                <div className="hidden lg:flex items-center space-x-4 px-4 xl:space-x-8">
                     {projectConfig.routes.filter(item => item.inMenu).map((item) => (
                         <Link
                             key={item.id}
                             to={navTarget(item)}
-                            className={`text-sm uppercase tracking-widest hover:text-white transition-colors ${navIsActive(item) ? 'text-mp-gold font-bold' : 'text-gray-400'}`}
+                            className={`text-xs xl:text-sm whitespace-nowrap uppercase tracking-widest hover:text-white transition-colors ${navIsActive(item) ? 'text-mp-gold font-bold' : 'text-gray-400'}`}
                         >
                             {item.label[language]}
                         </Link>
@@ -81,7 +81,7 @@ const Layout = () => {
                     {/* Mobile site-nav hamburger */}
                     <button
                         onClick={() => setIsMobileNavOpen(true)}
-                        className="md:hidden p-2 hover:bg-white/5 rounded-full transition-colors text-neutral-400 hover:text-white"
+                        className="lg:hidden p-2 hover:bg-white/5 rounded-full transition-colors text-neutral-400 hover:text-white"
                         aria-label="Open navigation"
                     >
                         <Menu size={22} />
