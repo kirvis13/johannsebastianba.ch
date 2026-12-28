@@ -11,7 +11,7 @@ export const SCENE_VIEWS = {
     },
     praetorium: {
         image: '/images/map/scene-praetorium.webp',
-        labels: { gate: [410, 90], seat: [1115, 715], towers: [1500, 422] },
+        labels: { gate: [420, 330], seat: [1115, 715], towers: [1500, 422] },
     },
     golgotha: {
         image: '/images/map/scene-golgotha.webp',
