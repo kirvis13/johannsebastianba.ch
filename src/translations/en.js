@@ -140,7 +140,7 @@ export default {
             zone: "Margin of error of the location",
             excavated: "Excavated street",
             assumed: "Assumed street",
-            disclaimer: "Prototype. All positions are estimates, compared with the known location of present-day buildings. The city is our own 3D model. The stepped street and the street along the temple wall have been excavated. All other streets are assumed, so that the way can be followed. Walls and monuments are simplified; houses, fields and trees are an impression. The course of the second wall (dashed) is unknown. The relief is that of today, including later buildings and debris.",
+            disclaimer: "Prototype. All positions are estimates, compared with OpenStreetMap. The city is our own 3D model. The stepped street and the street along the temple wall have been excavated. All other streets are assumed, so that the way can be followed. Walls and monuments are simplified; houses, fields and trees are an impression. The course of the second wall (dashed) is unknown. The relief is that of today, including later buildings and debris.",
         },
         sources_title: "Sources",
         sources: [

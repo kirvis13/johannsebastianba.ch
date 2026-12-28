@@ -449,7 +449,9 @@ for offset, wide, rise in ((0, 10, 15), (10, 14, 27), (24, 10, 15)):
     a, b = sw + un * offset, se + un * offset
     m.add([a, b, b + un * wide, a + un * wide], MOUNT_Z, MOUNT_Z + rise, WHITE * .97, CEDAR * (1.3 if rise > 20 else 1.1), .8)
 
-C = P(*PLAN["temple"])
+# Common view: the Holy of Holies stood on the rock under the Dome of the Rock ("temple" in the plan),
+# which is 55 m west of the middle of the courts
+C = P(*PLAN["temple"]) + ue * 55
 
 
 def T(e, n, a, b, rise, colour=WHITE, roof=None, parapet=0., base=MOUNT_Z):

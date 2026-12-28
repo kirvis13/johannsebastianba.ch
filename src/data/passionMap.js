@@ -1,8 +1,8 @@
 /**
  * Geometry for the /map page: Jerusalem around the year 30, following Matthew 26-27.
  *
- * All coordinates are [lon, lat] (WGS84). They are ESTIMATES, compared with published coordinates of
- * present-day landmarks, not surveyed. Walls, gates, streets and routes live in cityPlan.json, which
+ * All coordinates are [lon, lat] (WGS84). They are ESTIMATES, compared with present-day landmarks
+ * in OpenStreetMap, not surveyed. Walls, gates, streets and routes live in cityPlan.json, which
  * scripts/render-map.py also reads to model the city, so routes always follow the rendered streets.
  * Texts live in src/translations (map_page); this file only holds language-independent data.
  */
@@ -74,14 +74,14 @@ export const STREETS = plan.streets.map(({ name, evidence, nodes }) => ({
 
 // Later tradition, only shown when the visitor switches it on.
 export const TRADITION_PLACES = {
-    cenacle: [35.22897, 31.77181],
-    gallicantu: [35.23191, 31.77127],
-    antonia: [35.2338, 31.7806],
+    cenacle: [35.22927, 31.77191],
+    gallicantu: [35.23207, 31.77128],
+    antonia: [35.2342, 31.7804],
     gardenTomb: [35.2298, 31.784],
 };
 
 export const TRADITION_ROUTES = [
-    [[35.2338, 31.7806], [35.232, 31.7805], [35.231, 31.78], [35.2303, 31.779], [35.2299, 31.7784]],
+    [[35.2342, 31.7804], [35.232, 31.7805], [35.231, 31.78], [35.2303, 31.779], [35.2299, 31.7784]],
 ];
 
 /**

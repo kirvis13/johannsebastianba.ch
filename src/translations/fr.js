@@ -140,7 +140,7 @@ export default {
             zone: "Marge d'erreur du lieu",
             excavated: "Rue mise au jour",
             assumed: "Rue supposée",
-            disclaimer: "Prototype. Toutes les positions sont des estimations, comparées à l'emplacement connu de bâtiments actuels. La ville est notre propre modèle 3D. La rue à degrés et la rue longeant le mur du temple ont été mises au jour. Toutes les autres rues sont supposées, afin de pouvoir suivre le chemin. Murailles et monuments sont simplifiés ; maisons, champs et arbres sont une évocation. Le tracé de la deuxième muraille (en pointillé) est inconnu. Le relief est celui d'aujourd'hui, avec les constructions et les débris postérieurs.",
+            disclaimer: "Prototype. Toutes les positions sont des estimations, comparées à OpenStreetMap. La ville est notre propre modèle 3D. La rue à degrés et la rue longeant le mur du temple ont été mises au jour. Toutes les autres rues sont supposées, afin de pouvoir suivre le chemin. Murailles et monuments sont simplifiés ; maisons, champs et arbres sont une évocation. Le tracé de la deuxième muraille (en pointillé) est inconnu. Le relief est celui d'aujourd'hui, avec les constructions et les débris postérieurs.",
         },
         sources_title: "Sources",
         sources: [

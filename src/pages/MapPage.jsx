@@ -256,6 +256,9 @@ const MapPage = ({ chapters: indexChapters = [] }) => {
                                 of the Copernicus programme by law or by delegation do not incur any liability for any use of the
                                 Copernicus WorldDEM-30.
                             </li>
+                            <li>
+                                <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" className="underline hover:text-mp-gold">© OpenStreetMap contributors</a> (ODbL)
+                            </li>
                         </ul>
                     </details>
                 </section>

@@ -140,7 +140,7 @@ export default {
             zone: "Foutmarge van de plek",
             excavated: "Opgegraven straat",
             assumed: "Aangenomen straat",
-            disclaimer: "Prototype. Alle posities zijn schattingen, vergeleken met de bekende ligging van gebouwen van nu. De stad is een eigen 3D-model. Opgegraven zijn de trappenstraat en de straat langs de tempelmuur. Alle andere straten zijn aangenomen, zodat de weg te volgen is. Muren en monumenten zijn vereenvoudigd; huizen, akkers en bomen zijn een impressie. Van de tweede muur (stippellijn) is het verloop onbekend. Het reliëf is dat van nu, met latere bebouwing en puin.",
+            disclaimer: "Prototype. Alle posities zijn schattingen, vergeleken met OpenStreetMap. De stad is een eigen 3D-model. Opgegraven zijn de trappenstraat en de straat langs de tempelmuur. Alle andere straten zijn aangenomen, zodat de weg te volgen is. Muren en monumenten zijn vereenvoudigd; huizen, akkers en bomen zijn een impressie. Van de tweede muur (stippellijn) is het verloop onbekend. Het reliëf is dat van nu, met latere bebouwing en puin.",
         },
         sources_title: "Bronnen",
         sources: [
