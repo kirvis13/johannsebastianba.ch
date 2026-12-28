@@ -143,7 +143,7 @@ export default {
             golgotha: {
                 button: "View in the darkness",
                 alt: "A limestone rock with three empty crosses rises above an old quarry under a dark, clouded sky. Behind it the city wall and the towers of Herod.",
-                caption: "View from the old quarry towards the south, between the sixth and the ninth hour (Matthew 27:45). Matthew does not say what caused the darkness; the clouds are our choice. The position of rock, wall and towers comes from our 3D model. The height and shape of the rock are an estimate: later building and destruction changed the site a great deal. The empty crosses, trees and details are an impression.",
+                caption: "View from the old quarry towards the south, between the sixth and the ninth hour (Matthew 27:45). Matthew does not say what caused the darkness; the clouds are our choice. The position of rock, wall and towers comes from our 3D model. The height and shape of the rock are an estimate: later building and destruction changed the site a great deal. The rock face is built from scans of rocks elsewhere. The empty crosses, plants and details are an impression.",
                 labels: { golgotha: "Golgotha", wall: "City wall", towers: "Towers of Herod" },
             },
         },

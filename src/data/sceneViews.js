@@ -1,6 +1,6 @@
 /**
- * Oblique 3D images, rendered by scripts/render-scenes.py and render-praetorium.py. Label positions are pixels in the image,
- * so they need checking after a new render. Texts: map_page.scene_views[key].
+ * Oblique 3D images, rendered by scripts/render-gethsemane.py, render-praetorium.py and render-golgotha.py.
+ * Label positions are pixels in the image, so they need checking after a new render. Texts: map_page.scene_views[key].
  */
 export const SCENE_SIZE = [1920, 1080];
 
@@ -15,6 +15,6 @@ export const SCENE_VIEWS = {
     },
     golgotha: {
         image: '/images/map/scene-golgotha.webp',
-        labels: { golgotha: [882, 310], wall: [285, 595], towers: [1385, 430] },
+        labels: { golgotha: [1035, 318], wall: [195, 622], towers: [1457, 455] },
     },
 };

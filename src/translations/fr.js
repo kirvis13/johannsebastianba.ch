@@ -143,7 +143,7 @@ export default {
             golgotha: {
                 button: "Vue dans les ténèbres",
                 alt: "Un rocher de calcaire portant trois croix vides se dresse au-dessus d'une ancienne carrière, sous un ciel sombre et nuageux. Derrière, le mur de la ville et les tours d'Hérode.",
-                caption: "Vue depuis l'ancienne carrière vers le sud, entre la sixième et la neuvième heure (Matthieu 27:45). Matthieu ne dit pas ce qui causa l'obscurité ; les nuages sont notre choix. La position du rocher, du mur et des tours vient de notre modèle 3D. La hauteur et la forme du rocher sont une estimation : constructions et destructions ultérieures ont beaucoup modifié le lieu. Les croix vides, les arbres et les détails sont une évocation.",
+                caption: "Vue depuis l'ancienne carrière vers le sud, entre la sixième et la neuvième heure (Matthieu 27:45). Matthieu ne dit pas ce qui causa l'obscurité ; les nuages sont notre choix. La position du rocher, du mur et des tours vient de notre modèle 3D. La hauteur et la forme du rocher sont une estimation : constructions et destructions ultérieures ont beaucoup modifié le lieu. La paroi est composée de scans de rochers d'autres lieux. Les croix vides, les plantes et les détails sont une évocation.",
                 labels: { golgotha: "Golgotha", wall: "Mur de la ville", towers: "Tours d'Hérode" },
             },
         },

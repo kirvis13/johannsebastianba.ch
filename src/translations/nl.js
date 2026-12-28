@@ -143,7 +143,7 @@ export default {
             golgotha: {
                 button: "Uitzicht in de duisternis",
                 alt: "Een rots van kalksteen met drie lege kruisen steekt uit boven een oude steengroeve, onder een donkere wolkenlucht. Daarachter de stadsmuur en de torens van Herodes.",
-                caption: "Uitzicht vanuit de oude steengroeve naar het zuiden, tussen het zesde en het negende uur (Mattheüs 27:45). Mattheüs vertelt niet waardoor het donker werd; de wolken zijn onze keuze. De ligging van rots, muur en torens komt uit ons 3D-model. De hoogte en vorm van de rots zijn een schatting: door latere bouw en verwoesting is de plek sterk veranderd. De lege kruisen, bomen en details zijn een impressie.",
+                caption: "Uitzicht vanuit de oude steengroeve naar het zuiden, tussen het zesde en het negende uur (Mattheüs 27:45). Mattheüs vertelt niet waardoor het donker werd; de wolken zijn onze keuze. De ligging van rots, muur en torens komt uit ons 3D-model. De hoogte en vorm van de rots zijn een schatting: door latere bouw en verwoesting is de plek sterk veranderd. Het gesteente is opgebouwd uit scans van rotsen elders. De lege kruisen, planten en details zijn een impressie.",
                 labels: { golgotha: "Golgotha", wall: "Stadsmuur", towers: "Torens van Herodes" },
             },
         },

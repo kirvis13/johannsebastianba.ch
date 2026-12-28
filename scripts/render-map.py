@@ -39,7 +39,7 @@ RENDERS = {
     "golgotha": (35.2274, 35.2326, 31.7763, 31.7805, 0.35, 25),
 }
 DRAFT = "--draft" in sys.argv
-# Imported by render-scenes.py: only build the model
+# Imported by the scripts for the scene images: only build the model
 WANTED = ([a for a in sys.argv[1:] if not a.startswith("-")] or list(RENDERS)) if __name__ == "__main__" else []
 KX, KY = 111320 * math.cos(math.radians(31.775)), 110900
 BASE = 600  # metres above sea level that become z = 0

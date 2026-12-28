@@ -13,11 +13,8 @@ Usage: pip install bpy rasterio scipy pillow shapely
        python3 scripts/render-praetorium.py [--draft]
 """
 import importlib
-import json
 import math
 import sys
-import tempfile
-import urllib.request
 from pathlib import Path
 
 import bpy
@@ -27,16 +24,18 @@ from scipy.ndimage import gaussian_filter
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 city = importlib.import_module("render-map")
+kit = importlib.import_module("scene_kit")
+from scene_kit import (LIMESTONE, WHITE, Mesh, ashlar, box, column, lathe, leafy, masonry, merlons,  # noqa: E402
+                       moulding, nodes_of, rng, shift_down, tube, worn)
 
 DRAFT = "--draft" in sys.argv
 SIZE, SAMPLES = ((960, 540), 24) if DRAFT else ((1920, 1080), 96)
 OUT = city.texture.parent.parent / "draft-praetorium.webp" if DRAFT else city.OUT / "scene-praetorium.webp"
-rng = np.random.default_rng(27)
 scene = city.scene
 # Local axes in metres: x = 0 on the outer face of the palace wall (east is positive), y = 0 in the gate, z = 0 on the paving
 ORIGIN = np.array([*city.NODE["palaceGate"], city.sq_z + .4])
+kit.origin[:] = ORIGIN
 WALL_TOP = 9.0  # some 14 m above the palace ground, which lies lower than the square
-LIMESTONE, WHITE = np.array([.56, .445, .295]), np.array([.68, .585, .44])
 
 for old in [o for o in bpy.data.objects if o.name.startswith("set-")]:
     bpy.data.objects.remove(old, do_unlink=True)
@@ -44,17 +43,6 @@ bpy.data.orphans_purge(do_recursive=True)
 
 
 # --- Clear the simple map model around the square -----------------------------------------------
-def shift_down(name, x0, x1, y0, y1, drop):
-    mesh = bpy.data.objects[name].data
-    co = np.empty(len(mesh.vertices) * 3)
-    mesh.vertices.foreach_get("co", co)
-    co = co.reshape(-1, 3)
-    x, y = co[:, 0] - ORIGIN[0], co[:, 1] - ORIGIN[1]
-    co[(x > x0) & (x < x1) & (y > y0) & (y < y1) & (co[:, 2] > -100), 2] -= drop
-    mesh.vertices.foreach_set("co", co.ravel())
-    mesh.update()
-
-
 if "praetorium" not in scene:
     shift_down("monuments", -112, 70, -145, 176, 500)
     shift_down("terrain", -100, 70, -140, 132, 6)
@@ -64,143 +52,6 @@ for name in ("garden", "water"):
 
 
 # --- Materials ----------------------------------------------------------------------------------
-CACHE = Path(tempfile.gettempdir()) / "polyhaven"
-CACHE.mkdir(exist_ok=True)
-
-
-def download(asset, kind, size, form):
-    path = CACHE / f"{asset}-{kind}-{size}.{form}"
-    if not path.exists():
-        def get(url):
-            return urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "scene-render/1.0"}), timeout=90).read()
-        files = json.loads(get(f"https://api.polyhaven.com/files/{asset}"))
-        path.write_bytes(get(files[kind][size][form]["url"]))
-    return path
-
-
-def scan(asset, kind):
-    image = bpy.data.images.load(str(download(asset, kind, "2k", "jpg")), check_existing=True)
-    if kind != "Diffuse":
-        image.colorspace_settings.name = "Non-Color"
-    return image
-
-
-def average(asset):
-    return (np.asarray(Image.open(download(asset, "Diffuse", "2k", "jpg")).convert("RGB").resize((64, 64))) / 255.) ** 2.2
-
-
-def nodes_of(name):
-    mat = bpy.data.materials.new(name)
-    mat.use_nodes = True
-    n, link = mat.node_tree.nodes, mat.node_tree.links
-    return mat, n, link, next(node for node in n if node.type == "BSDF_PRINCIPLED")
-
-
-def worn(name, colour=None, rough=(.7, .95), bump=1., dirt=.6, streaks=.35, grain=1., metallic=0., splash=0., scanned=()):
-    """Weathered surface: tint per block, blotches, rain streaks, dirt in the corners, pits and soft edges.
-
-    scanned = (asset, metres per tile, strength, relief in metres): photographed detail, relative to its own average
-    colour so the tint stays in charge, and shifted per block so neighbouring stones never continue one another."""
-    mat, n, link, shader = nodes_of(name)
-    where = n.new("ShaderNodeNewGeometry").outputs["Position"]
-
-    def noise(scale, detail=6, stretch=None, kind="ShaderNodeTexNoise"):
-        tex = n.new(kind)
-        tex.inputs["Scale"].default_value = scale
-        if "Detail" in tex.inputs:
-            tex.inputs["Detail"].default_value = detail
-        source = where
-        if stretch:
-            m = n.new("ShaderNodeVectorMath")
-            m.operation, m.inputs[1].default_value = "MULTIPLY", stretch
-            link.new(where, m.inputs[0])
-            source = m.outputs[0]
-        link.new(source, tex.inputs["Vector"])
-        return tex.outputs[0]
-
-    def ramp(value, lo, hi, a, b):
-        r = n.new("ShaderNodeMapRange")
-        for key, v in zip(("From Min", "From Max", "To Min", "To Max"), (lo, hi, a, b)):
-            r.inputs[key].default_value = v
-        link.new(value, r.inputs["Value"])
-        return r.outputs[0]
-
-    def blend(kind, factor, a, b):
-        m = n.new("ShaderNodeMix")
-        m.data_type, m.blend_type = "RGBA", kind
-        for value, socket in ((factor, m.inputs[0]), (a, m.inputs[6]), (b, m.inputs[7])):
-            if hasattr(value, "links"):
-                link.new(value, socket)
-            else:
-                socket.default_value = value if np.isscalar(value) else (*value, 1)
-        return m.outputs[2]
-
-    def photo(asset, kind, metres):
-        shift, place = n.new("ShaderNodeVectorMath"), n.new("ShaderNodeVectorMath")
-        shift.operation, shift.inputs[1].default_value = "SCALE", (0, 0, 0)
-        shift.inputs["Scale"].default_value = 41.7
-        if colour is None:
-            link.new(tint.outputs[0], shift.inputs[0])
-        place.operation = "MULTIPLY_ADD"
-        link.new(where, place.inputs[0])
-        place.inputs[1].default_value = (1 / metres,) * 3
-        link.new(shift.outputs[0], place.inputs[2])
-        tex = n.new("ShaderNodeTexImage")
-        tex.image, tex.projection, tex.projection_blend = scan(asset, kind), "BOX", .15
-        link.new(place.outputs[0], tex.inputs["Vector"])
-        return tex.outputs[0]
-
-    if colour is None:
-        tint = n.new("ShaderNodeVertexColor")
-        tint.layer_name = "tint"
-        out = tint.outputs[0]
-    else:
-        out = tuple(colour)
-    out = blend("MULTIPLY", 1, out, ramp(noise(.45), .3, .7, .84, 1.10))
-    for asset, metres, strength, _ in scanned:
-        relative = n.new("ShaderNodeVectorMath")
-        relative.operation, relative.inputs[1].default_value = "DIVIDE", average(asset).mean((0, 1))
-        link.new(photo(asset, "Diffuse", metres), relative.inputs[0])
-        m = blend("MULTIPLY", strength, out, (1, 1, 1))
-        link.new(relative.outputs[0], m.node.inputs[7])
-        out = m
-    out = blend("MULTIPLY", ramp(noise(2.3, 9), .42, .68, 0, .55 * grain), out, (.80, .68, .52))
-    out = blend("MULTIPLY", ramp(noise(26, 8), .45, .75, 0, .45 * grain), out, (.62, .55, .47))
-    if streaks:
-        out = blend("MULTIPLY", ramp(noise(1, 7, (2.6, 2.6, .16)), .50, .74, 0, streaks), out, (.42, .37, .31))
-    if splash:  # rising damp and dust near the ground, with an uneven edge
-        split, lift = n.new("ShaderNodeSeparateXYZ"), n.new("ShaderNodeMath")
-        link.new(where, split.inputs[0])
-        lift.operation, lift.use_clamp = "MULTIPLY_ADD", False
-        link.new(noise(1.7, 8), lift.inputs[0])
-        lift.inputs[1].default_value = -2.6
-        link.new(split.outputs[2], lift.inputs[2])
-        out = blend("MULTIPLY", ramp(lift.outputs[0], ORIGIN[2] - 1.5, ORIGIN[2] + .5, splash, 0), out, (.56, .47, .37))
-    if dirt:
-        ao = n.new("ShaderNodeAmbientOcclusion")
-        ao.samples, ao.inputs["Distance"].default_value = 6, .22
-        out = blend("MIX", ramp(ao.outputs["AO"], .35, .95, dirt, 0), out, (.20, .15, .095))
-    link.new(out, shader.inputs["Base Color"])
-    link.new(ramp(noise(3.1, 8), .3, .7, *rough), shader.inputs["Roughness"])
-    shader.inputs["Metallic"].default_value = metallic
-    last = None
-    for scale, height, detail in ((5, .012, 6), (38, .0035, 8), (150, .0012, 4)):
-        b = n.new("ShaderNodeBump")
-        b.inputs["Strength"].default_value, b.inputs["Distance"].default_value = min(1, .8 * bump), height * 3 * bump
-        link.new(noise(scale, detail), b.inputs["Height"])
-        if last:
-            link.new(last, b.inputs["Normal"])
-        last = b.outputs[0]
-    for asset, metres, _, relief in scanned:
-        b = n.new("ShaderNodeBump")
-        b.inputs["Strength"].default_value, b.inputs["Distance"].default_value = 1, relief
-        link.new(photo(asset, "Displacement", metres), b.inputs["Height"])
-        link.new(last, b.inputs["Normal"])
-        last = b.outputs[0]
-    link.new(last, shader.inputs["Normal"])
-    return mat
-
-
 stone = worn("set-stone", bump=1.1, streaks=.55, splash=.75, grain=.6,
              scanned=(("worn_rock_natural_01", 1.6, .9, .035), ("concrete_wall_003", 4.2, .40, .012)))
 paving = worn("set-paving", rough=(.42, .85), dirt=.75, streaks=0, bump=.7, grain=.6,
@@ -222,137 +73,7 @@ def cloth(name, colour):
 linen, scarlet = cloth("set-linen", (.80, .76, .67)), cloth("set-scarlet", (.27, .022, .024))
 
 
-def leafy(name, colour, back):
-    mat, n, link, shader = nodes_of(name)
-    shader.inputs["Base Color"].default_value, shader.inputs["Roughness"].default_value = (*colour, 1), .45
-    glow = n.new("ShaderNodeBsdfTranslucent")
-    glow.inputs[0].default_value = (*back, 1)
-    add = n.new("ShaderNodeMixShader")
-    add.inputs[0].default_value = .35
-    link.new(shader.outputs[0], add.inputs[1])
-    link.new(glow.outputs[0], add.inputs[2])
-    link.new(add.outputs[0], next(node for node in n if node.type == "OUTPUT_MATERIAL").inputs[0])
-    return mat
-
-
 palm_leaf, cypress_leaf = leafy("set-palm", (.10, .13, .045), (.20, .24, .05)), leafy("set-cypress", (.030, .048, .018), (.04, .07, .02))
-
-
-# --- Building blocks ----------------------------------------------------------------------------
-class Mesh:
-    def __init__(self):
-        self.verts, self.faces, self.tints, self.count = [], [], [], 0
-
-    def add(self, verts, faces, tint=(.6, .5, .36)):
-        verts, faces = np.asarray(verts, float).reshape(-1, 3), np.asarray(faces)
-        self.verts.append(verts)
-        self.faces.append(faces + self.count)
-        self.tints.append(np.broadcast_to(tint, (len(faces), 3)))
-        self.count += len(verts)
-
-    def build(self, name, mat, smooth=False):
-        return city.add_mesh("set-" + name, np.concatenate(self.verts) + ORIGIN, np.concatenate(self.faces), mat,
-                             tints=np.clip(np.concatenate(self.tints), 0, 1), smooth=smooth)
-
-
-CUBE = np.array([[0, 3, 2, 1], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]])
-
-
-def box(mesh, x0, x1, y0, y1, z0, z1, tint=LIMESTONE, bevel=.015):
-    """Box with bevelled edges: the bevel is what makes an edge catch the light."""
-    c, h = np.array([x0 + x1, y0 + y1, z0 + z1]) / 2, np.array([x1 - x0, y1 - y0, z1 - z0]) / 2
-    b = min(bevel, h.min() * .4)
-    signs = np.array([[-1, -1, -1], [1, -1, -1], [1, 1, -1], [-1, 1, -1], [-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]])
-    verts = np.concatenate([c + signs * (h - b * (1 - np.eye(3)[k])) for k in range(3)])  # 8 corners, once per axis
-    faces = []
-    for f in CUBE:
-        axis = int(np.argmax(np.ptp(signs[f], axis=0) == 0))
-        faces.append(f + 8 * axis)
-    for a in range(8):
-        for other in range(a + 1, 8):
-            differ = np.flatnonzero(signs[a] != signs[other])
-            if len(differ) == 1:
-                p, q = [k for k in range(3) if k != differ[0]]
-                faces.append([a + 8 * p, other + 8 * p, other + 8 * q, a + 8 * q])
-    faces += [[a, a + 8, a + 16, a + 16] for a in range(8)]
-    quads = [f for f in faces if len(set(f)) == 4]
-    mesh.add(verts, quads, tint)
-
-
-def ashlar(mesh, start, u, width, height, course=1.08, colour=LIMESTONE, joint=.012, boss=.022, seed=None):
-    """Herodian masonry: every block has a smooth margin around a slightly raised middle."""
-    u = np.array([*u, 0.])
-    normal, up, start = np.array([u[1], -u[0], 0]), np.array([0, 0, 1.]), np.asarray(start, float)
-    rows = max(1, round(height / course))
-    course = height / rows
-    corners = np.array([[-1, -1], [1, -1], [1, 1], [-1, 1]])
-    for row in range(rows):
-        edges = [0.]
-        while edges[-1] < width:
-            edges.append(edges[-1] + course * rng.choice([1.2, 1.6, 2.1, 2.7]) * rng.uniform(.9, 1.1))
-        edges = np.array(edges[:-1]) if width - edges[-2] < course * .6 and len(edges) > 2 else np.array(edges)
-        edges[-1] = width
-        for a, b in zip(edges, edges[1:]):
-            half = np.array([b - a, course]) / 2
-            mid = start + u * (a + b) / 2 + up * (row + .5) * course
-            margin = min(.10, half.min() * .3)
-            depth, jitter = rng.normal(0, .004), rng.normal(0, .004, (4, 2))
-            rings = [(0, -.09), (joint * .5, -.012), (joint * .5 + .012, 0), (margin, 0), (margin + .022, boss * rng.uniform(.6, 1.3))]
-            verts = [mid + (u * (corners[k, 0] * (half[0] - inset) + jitter[k, 0]) + up * (corners[k, 1] * (half[1] - inset) + jitter[k, 1]))
-                     + normal * (out + depth) for inset, out in rings for k in range(4)]
-            faces = [[4 * r + k, 4 * r + (k + 1) % 4, 4 * r + 4 + (k + 1) % 4, 4 * r + 4 + k] for r in range(len(rings) - 1) for k in range(4)]
-            last = 4 * (len(rings) - 1)
-            tone = colour * rng.normal(1, .10) * (1 + rng.normal(0, .03, 3))
-            mesh.add(verts, faces + [[last, last + 1, last + 2, last + 3]], tone)
-
-
-def masonry(mesh, x0, x1, y0, y1, z0, z1, faces="ESN", **kind):
-    box(mesh, x0 + .08, x1 - .08, y0 + .08, y1 - .08, z0, z1 - .01, LIMESTONE * .5)
-    for side, start, u, width in (("E", (x1, y0, z0), (0, 1), y1 - y0), ("S", (x0, y0, z0), (1, 0), x1 - x0),
-                                  ("N", (x1, y1, z0), (-1, 0), x1 - x0), ("W", (x0, y1, z0), (0, -1), y1 - y0)):
-        if side in faces:
-            ashlar(mesh, start, u, width, z1 - z0, **kind)
-
-
-def moulding(mesh, x0, x1, y0, y1, z, profile, tint=LIMESTONE):
-    """Horizontal bands around a block; profile = (height, projection) from bottom to top."""
-    for rise, out in profile:
-        box(mesh, x0 - out, x1 + out, y0 - out, y1 + out, z, z + rise, tint * rng.normal(1, .02), .012)
-        z += rise
-    return z
-
-
-def lathe(mesh, at, profile, sides=40, tint=LIMESTONE, flutes=0):
-    a = np.linspace(0, 2 * math.pi, sides, endpoint=False)
-    profile = np.asarray(profile, float)
-    groove = 1 - (.045 * np.abs(np.sin(a * flutes / 2)) ** .7 if flutes else 0 * a)
-    ring = np.stack([np.c_[np.cos(a) * r * groove, np.sin(a) * r * groove, np.full(sides, h)] for r, h in profile])
-    k = np.arange(sides)
-    faces = [np.stack([i * sides + k, i * sides + (k + 1) % sides, (i + 1) * sides + (k + 1) % sides, (i + 1) * sides + k], -1) for i in range(len(profile) - 1)]
-    mesh.add(ring + np.asarray(at, float), np.concatenate(faces), tint)
-
-
-def tube(mesh, points, radius, sides=10, tint=(.5, .4, .3)):
-    points = np.asarray(points, float)
-    radius = np.broadcast_to(radius, len(points))
-    d = np.gradient(points, axis=0)
-    d /= np.linalg.norm(d, axis=1)[:, None]
-    side = np.cross(d, [.31, .27, .91] if abs(d[:, 2]).mean() < .8 else [.9, .4, .1])
-    side /= np.linalg.norm(side, axis=1)[:, None]
-    up = np.cross(d, side)
-    a = np.linspace(0, 2 * math.pi, sides, endpoint=False)
-    ring = points[:, None] + (side[:, None] * np.cos(a)[None, :, None] + up[:, None] * np.sin(a)[None, :, None]) * radius[:, None, None]
-    k = np.arange(sides)
-    mesh.add(ring, np.concatenate([np.stack([i * sides + k, i * sides + (k + 1) % sides, (i + 1) * sides + (k + 1) % sides, (i + 1) * sides + k], -1)
-                                   for i in range(len(points) - 1)]), tint)
-
-
-def column(mesh, x, y, z, height, r, tint=WHITE):
-    lathe(mesh, (x, y, z), [(r * 1.30, 0), (r * 1.34, .10), (r * 1.22, .17), (r * 1.10, .20), (r * 1.18, .28), (r * 1.02, .34)], tint=tint)
-    t = np.linspace(0, 1, 9)
-    lathe(mesh, (x, y, z), np.c_[r * (1 - .14 * t ** 1.6), .34 + t * (height - .34 - .42)], 80, tint, flutes=20)
-    lathe(mesh, (x, y, z + height - .42), [(r * .87, 0), (r * .94, .05), (r * .90, .07), (r * 1.22, .24)], tint=tint)
-    box(mesh, x - r * 1.28, x + r * 1.28, y - r * 1.28, y + r * 1.28, z + height - .18, z + height, tint)
 
 
 # --- Paving: large worn slabs, no two alike -----------------------------------------------------
@@ -414,19 +135,10 @@ for y0, y1 in ((-45, -GATE), (GATE, 128)):
         box(trim, -2.9, .08, a, min(a + 2.19, y1), WALL_TOP - .22, WALL_TOP + .1, LIMESTONE * rng.normal(1.03, .05), .06)
 
 
-def merlons(x0, x1, y0, y1, z, tint=LIMESTONE):
-    for along in np.arange(y0, y1 - .5, 1.65):
-        for x in (x1 - .45, x0):
-            box(trim, x, x + .45, along, min(along + .95, y1), z, z + 1.0, tint * rng.normal(1, .04), .03)
-    for along in np.arange(x0 + 1.65, x1 - 1., 1.65):
-        for y in (y1 - .45, y0):
-            box(trim, along, min(along + .95, x1), y, y + .45, z, z + 1.0, tint * rng.normal(1, .04), .03)
-
-
 for y in (-23, 26, 75, 124):  # turrets at equal distances
     masonry(wall, -5, 1.7, y - 3.5, y + 3.5, 0, 12.2)
     top = moulding(trim, -5, 1.7, y - 3.5, y + 3.5, 12.2, ((.16, .06), (.20, .18), (.14, .28)))
-    merlons(-5, 1.7, y - 3.5, y + 3.5, top)
+    merlons(trim, -5, 1.7, y - 3.5, y + 3.5, top)
 
 DEEP, DOOR, HIGH = 1.3, 2.1, 6.3  # the gate block stands forward of the wall
 for a, b in ((-GATE, -DOOR), (DOOR, GATE)):
@@ -482,18 +194,7 @@ for y in np.arange(-26, 26, .34):  # pan and cover tiles
 roof.add([(-16.1, -26, 7.7), (-16.1, 26, 7.7), (-24.5, 26, 9.85), (-24.5, -26, 9.85)], [[0, 1, 2, 3]])
 roof.build("roof", tiles)
 
-# The three towers north of the palace, on the spot where the map has them
-for lon, size, rise in ((35.22795, 17, 40), (35.2284, 19, 45), (35.22885, 13, 28)):
-    c = city.P(lon, 31.77629)
-    foot, (x, y) = float(city.height(*c)[0]) - ORIGIN[2], c - ORIGIN[:2]
-    half = size / 2
-    masonry(wall, x - half, x + half, y - half, y + half, foot - 2, foot + rise * .62, colour=WHITE, course=1.5, boss=.05, joint=.03)
-    t = moulding(trim, x - half, x + half, y - half, y + half, foot + rise * .62, ((.4, .2), (.4, .5), (.3, .8)), WHITE)
-    merlons(x - half, x + half, y - half, y + half, t, WHITE)
-    half *= .64
-    masonry(wall, x - half, x + half, y - half, y + half, t, foot + rise - 2, colour=WHITE, course=1.2, boss=.03, joint=.03)
-    t = moulding(trim, x - half, x + half, y - half, y + half, foot + rise - 2, ((.3, .2), (.4, .6)), WHITE)
-    merlons(x - half, x + half, y - half, y + half, t, WHITE)
+kit.herod_towers(wall, trim)
 
 # --- The judgment seat --------------------------------------------------------------------------
 BX0, BX1, BY0, BY1, BZ = 5.0, 10.6, 4.6, 10.6, 1.05
@@ -635,33 +336,10 @@ weeds.build("weeds", palm_leaf)
 
 # --- Morning light and camera ---------------------------------------------------------------------
 azimuth, altitude = math.radians(100), math.radians(25)
-sun, tree = city.sun, scene.world.node_tree
+sun = city.sun
 sun.rotation_euler = (math.pi / 2 - altitude, 0, math.pi - azimuth)
 sun.data.energy, sun.data.angle, sun.data.color = 6.2, math.radians(.53), (1, .83, .62)
-background, n, link = city.background, tree.nodes, tree.links
-for old in [o for o in n if o.type not in ("BACKGROUND", "OUTPUT_WORLD")]:
-    n.remove(old)
-panorama = bpy.data.images.load(str(download("kloofendal_48d_partly_cloudy_puresky", "hdri", "4k", "hdr")))
-wide, tall = panorama.size
-pixels = np.empty(wide * tall * 4, np.float32)
-panorama.pixels.foreach_get(pixels)
-light = pixels.reshape(tall, wide, 4)
-column_ = np.unravel_index(light[..., :3].sum(-1).argmax(), (tall, wide))[1]
-light[..., :3] = np.minimum(light[..., :3], np.quantile(light[tall // 2:, :, :3], .985))  # the sun itself is a lamp, lower in the sky
-panorama.pixels.foreach_set(pixels)
-panorama.update()
-sky, turn = n.new("ShaderNodeTexEnvironment"), n.new("ShaderNodeMapping")
-sky.image = panorama
-# in Blender the middle of a panorama lies towards -X, and it runs clockwise
-seen = (1 - (column_ + .5) / wide) * 2 * math.pi
-turn.inputs["Rotation"].default_value = (0, 0, seen - (math.pi / 2 - azimuth))
-link.new(n.new("ShaderNodeTexCoord").outputs["Generated"], turn.inputs["Vector"])
-link.new(turn.outputs[0], sky.inputs["Vector"])
-link.new(sky.outputs[0], background.inputs[0])
-direct, level = n.new("ShaderNodeLightPath"), n.new("ShaderNodeMapRange")
-link.new(direct.outputs["Is Camera Ray"], level.inputs["Value"])
-link.new(level.outputs[0], background.inputs[1])
-level.inputs["To Min"].default_value, level.inputs["To Max"].default_value = .30, .46  # as light, as backdrop
+kit.photographed_sky("kloofendal_48d_partly_cloudy_puresky", azimuth, light=.30, backdrop=.46)
 
 camera = city.camera
 camera.data.type, camera.data.lens, camera.data.clip_start, camera.data.clip_end = "PERSP", 25, .1, 9000
