@@ -1,12 +1,15 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { X, Search } from 'lucide-react';
 import { titleToSlug } from '../utils/slugify';
+import { loadPlaybackPosition, savePlaybackPosition } from '../utils/playbackPosition';
 import VideoPlayer from '../components/VideoPlayer';
 import DetailsPanel from '../components/DetailsPanel';
 import InterpretationPanel from '../components/InterpretationPanel';
 import { useLanguage } from '../context/LanguageContext';
 import SEO from '../components/SEO';
+import NotFoundPage from './NotFoundPage';
+import { useChapterDetails } from '../utils/useChapterDetails';
 
 const getTypeColor = (type) => {
     const key = type?.toLowerCase() || '';
@@ -20,7 +23,8 @@ const PlayerPage = ({ chapters, currentChapter, setCurrentChapter, videoPlayerRe
     const { language, t } = useLanguage();
     const { chapterSlug } = useParams();
     const navigate = useNavigate();
-    const [details, setDetails] = useState(null);
+    const { details, failed, retry } = useChapterDetails(currentChapter?.id);
+    const lastSyncedSlug = useRef(null);
     const [videoUrl] = useState("https://www.youtube.com/watch?v=ZwVW1ttVhuQ");
     const [currentTime, setCurrentTime] = useState(0);
     const [isDrawerOpen, setIsDrawerOpen] = useState(false);
@@ -38,28 +42,29 @@ const PlayerPage = ({ chapters, currentChapter, setCurrentChapter, videoPlayerRe
     useEffect(() => {
         if (chapterSlug && chapters.length > 0) {
             const target = chapters.find(c => titleToSlug(c.title) === chapterSlug);
-            if (target && target.id !== currentChapter?.id) {
-                setCurrentChapter(target);
-                if (videoPlayerRef.current) {
-                    videoPlayerRef.current.seekTo(target.start);
-                }
+            if (!target || lastSyncedSlug.current === chapterSlug) return;
+            const isFirstSync = lastSyncedSlug.current === null;
+            lastSyncedSlug.current = chapterSlug;
+
+            if (isFirstSync) {
+                // Deep link or return to this page: line up the video without autoplaying
+                // Resume where the viewer left off if that was in this chapter
+                const next = chapters[chapters.indexOf(target) + 1];
+                const saved = loadPlaybackPosition();
+                const canResume = saved !== null && saved >= target.start && (!next || saved < next.start);
+                const position = canResume ? saved : target.start;
+                if (position > 0) videoPlayerRef.current?.cueAt(position);
+            } else if (target.id !== currentChapter?.id) {
+                videoPlayerRef.current?.seekTo(target.start);
             }
+            if (target.id !== currentChapter?.id) setCurrentChapter(target);
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [chapterSlug, chapters]);
 
-    // Fetch details when chapter changes
-    useEffect(() => {
-        if (currentChapter) {
-            fetch(`/data/details/${currentChapter.id}.json`)
-                .then(response => response.json())
-                .then(data => setDetails(data))
-                .catch(() => setDetails(null));
-        }
-    }, [currentChapter]);
-
     const handleTimeUpdate = useCallback((time) => {
         setCurrentTime(time);
+        savePlaybackPosition(time);
         const current = chapters.find((chapter, index) => {
             const next = chapters[index + 1];
             return time >= chapter.start && (!next || time < next.start);
@@ -145,6 +150,8 @@ const PlayerPage = ({ chapters, currentChapter, setCurrentChapter, videoPlayerRe
                     chapters={chapters}
                     currentChapter={currentChapter}
                     details={details}
+                    loadFailed={failed}
+                    onRetry={retry}
                     currentTime={currentTime}
                     onPrevClick={handlePrevChapter}
                     onNextClick={handleNextChapter}
@@ -161,13 +168,13 @@ const PlayerPage = ({ chapters, currentChapter, setCurrentChapter, videoPlayerRe
                 />
             )}
 
-            <div className={`fixed top-0 right-0 h-full w-80 bg-mp-darker border-l border-white/10 z-50 transform transition-transform duration-300 ease-in-out ${isDrawerOpen ? 'translate-x-0' : 'translate-x-full'}`}>
+            <div inert={!isDrawerOpen} className={`fixed top-0 right-0 h-full w-80 bg-mp-darker border-l border-white/10 z-50 transform transition-transform duration-300 ease-in-out ${isDrawerOpen ? 'translate-x-0' : 'translate-x-full'}`}>
                 <div className="flex flex-col h-full">
                     {/* Drawer header + search */}
                     <div className="p-4 border-b border-white/10 flex-shrink-0">
                         <div className="flex justify-between items-center mb-3">
-                            <h2 className="text-mp-gold font-serif text-lg tracking-wide">Chapters</h2>
-                            <button onClick={() => setIsDrawerOpen(false)} className="hover:text-white transition-colors p-1">
+                            <h2 className="text-mp-gold font-serif text-lg tracking-wide">{t('ui.chapters')}</h2>
+                            <button onClick={() => setIsDrawerOpen(false)} aria-label={t('ui.close')} className="hover:text-white transition-colors p-1">
                                 <X size={22} />
                             </button>
                         </div>
@@ -178,12 +185,14 @@ const PlayerPage = ({ chapters, currentChapter, setCurrentChapter, videoPlayerRe
                                 type="text"
                                 value={searchQuery}
                                 onChange={e => setSearchQuery(e.target.value)}
-                                placeholder="Search chapters…"
+                                placeholder={t('ui.search_chapters')}
+                                aria-label={t('ui.search_chapters')}
                                 className="w-full bg-white/5 border border-white/10 rounded-lg pl-8 pr-3 py-2 text-sm text-white placeholder:text-gray-600 focus:outline-none focus:border-mp-gold/50 transition-colors"
                             />
                             {searchQuery && (
                                 <button
                                     onClick={() => setSearchQuery('')}
+                                    aria-label={t('ui.clear_search')}
                                     className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-white transition-colors"
                                 >
                                     <X size={12} />
@@ -193,7 +202,7 @@ const PlayerPage = ({ chapters, currentChapter, setCurrentChapter, videoPlayerRe
 
                         {searchQuery.trim() && (
                             <p className="text-xs text-gray-500 mt-2">
-                                {filteredChapters.length} result{filteredChapters.length !== 1 ? 's' : ''}
+                                {filteredChapters.length} {t(filteredChapters.length === 1 ? 'ui.result' : 'ui.results')}
                             </p>
                         )}
                     </div>
@@ -218,7 +227,7 @@ const PlayerPage = ({ chapters, currentChapter, setCurrentChapter, videoPlayerRe
                             </button>
                         )) : (
                             <div className="text-center py-12 text-gray-500 text-sm">
-                                No chapters match "{searchQuery}"
+                                {t('ui.no_match')} "{searchQuery}"
                             </div>
                         )}
                     </div>
@@ -232,4 +241,11 @@ const PlayerPage = ({ chapters, currentChapter, setCurrentChapter, videoPlayerRe
     );
 };
 
-export default PlayerPage;
+const PlayerRoute = (props) => {
+    const { chapterSlug } = useParams();
+    const { chapters } = props;
+    const isUnknown = chapters.length > 0 && !chapters.some(c => titleToSlug(c.title) === chapterSlug);
+    return isUnknown ? <NotFoundPage /> : <PlayerPage {...props} />;
+};
+
+export default PlayerRoute;

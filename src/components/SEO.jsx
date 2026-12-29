@@ -11,16 +11,17 @@ const SEO = ({
     imageWidth = 1920,
     imageHeight = 1047,
     type = 'website',
-    schema = null
+    schema = null,
+    noindex = false
 }) => {
     const { language } = useLanguage();
     const location = useLocation();
     const siteTitle = "Matthäus-Passion Unraveled";
     const fullTitle = title ? `${title} | ${siteTitle}` : siteTitle;
     const baseUrl = SITE_URL;
-    const currentUrl = `${SITE_URL}${location.pathname}`;
+    const path = location.pathname.replace(/(.)\/+$/, '$1');
+    const currentUrl = `${SITE_URL}${path}`;
     const fullImage = image.startsWith('http') ? image : `${baseUrl}${image}`;
-    const path = location.pathname;
 
     // Default JSON-LD Schema (Website)
     const defaultSchema = {
@@ -44,10 +45,12 @@ const SEO = ({
             <html lang={language} />
 
             {/* Canonical */}
-            <link rel="canonical" href={currentUrl} />
+            {noindex
+                ? <meta name="robots" content="noindex" />
+                : <link rel="canonical" href={currentUrl} />}
 
             {/* Hreflang — language is a client-side toggle, so every locale shares one URL */}
-            <link rel="alternate" hreflang="x-default" href={`${SITE_URL}${path}`} />
+            {!noindex && <link rel="alternate" hreflang="x-default" href={`${SITE_URL}${path}`} />}
 
             {/* Open Graph / Facebook */}
             <meta property="og:type" content={type} />
