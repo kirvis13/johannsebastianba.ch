@@ -9,9 +9,11 @@ shops are shut and there are no figures. Late morning at the start of April.
 Scanned surfaces, plants and the photographed sky come from Poly Haven (polyhaven.com, CC0) and are downloaded once.
 
 Usage: pip install bpy rasterio scipy pillow shapely
-       python3 scripts/render-street.py OUTPUT_FOLDER [--draft] [--gpu] [--only=1,4]
+       python3 scripts/render-street.py OUTPUT_FOLDER [--draft] [--gpu] [--only=1,4] [--walk=0,12]
 
 Writes point-1.jpg (nearest to Pilate) to point-7.jpg and points.json, with the places of the viewpoints and objects.
+With --walk it writes the frames of a 360 degree video instead: a walk between two places in metres along the street,
+at 1.2 m/s and 24 frames a second (walk-0001.jpg and on). --only then picks frames.
 """
 import importlib
 import json
@@ -37,7 +39,8 @@ DRAFT = "--draft" in sys.argv
 OUT = Path(next(a for a in sys.argv[1:] if not a.startswith("-")))
 OUT.mkdir(parents=True, exist_ok=True)
 ONLY = [int(n) for a in sys.argv if a.startswith("--only=") for n in a[7:].split(",")] or range(1, 8)
-WIDTH, SAMPLES = (2048, 12) if DRAFT else (6144, 72)
+WALK = next(([float(v) for v in a[7:].split(",")] for a in sys.argv if a.startswith("--walk=")), None)
+WIDTH, SAMPLES = (2048, 12) if DRAFT else (4096, 40) if WALK else (6144, 72)
 scene = city.scene
 # Local axes in metres: x runs down the street to the east, y = 0 in the middle, z = 0 near the eye point
 ORIGIN = np.array([3322., city.NODE["u7"][1], 168.])
@@ -120,6 +123,10 @@ def around(x, y):
 
 
 EYES = np.array([(x, -.35, float(level(np.array([x]), np.array([0.]))[0]) + 1.65) for x in np.arange(-36., 37, 12)])
+if WALK:  # these places set how fine the model is
+    PATH = np.arange(WALK[0], WALK[1], .05)
+    PATH = np.stack([PATH, 0 * PATH - .35, slope(PATH) + 1.65], -1)  # glides over the steps
+    EYES = PATH[np.linspace(0, len(PATH) - 1, 9).astype(int)]
 
 
 def nearest(x, y):
@@ -602,6 +609,39 @@ scene.cycles.transparent_max_bounces = 12
 scene.render.film_transparent = False
 scene.view_settings.view_transform, scene.view_settings.look, scene.view_settings.exposure = "AgX", "AgX - Medium High Contrast", 0
 scene.render.image_settings.color_mode = "RGB"
+if WALK:
+    for material in bpy.data.materials:  # haze in the surfaces themselves, so a frame needs no second render
+        if not material.node_tree:
+            continue
+        n, link = material.node_tree.nodes, material.node_tree.links
+        end = next((o for o in n if o.type == "OUTPUT_MATERIAL" and o.is_active_output), None)
+        if not end or not end.inputs["Surface"].links:
+            continue
+        surface = end.inputs["Surface"].links[0].from_socket
+        ray, amount, air, mix = (n.new("ShaderNode" + k) for k in ("LightPath", "Math", "Emission", "MixShader"))
+        view, power, less = n.new("ShaderNodeCameraData"), n.new("ShaderNodeMath"), n.new("ShaderNodeMath")
+        less.operation, less.inputs[1].default_value = "SUBTRACT", 60
+        link.new(view.outputs["View Distance"], less.inputs[0])
+        power.operation, power.inputs[0].default_value = "POWER", math.exp(-1 / 2600)
+        link.new(less.outputs[0], power.inputs[1])
+        amount.operation, amount.use_clamp = "SUBTRACT", True
+        link.new(ray.outputs["Is Camera Ray"], amount.inputs[0])
+        link.new(power.outputs[0], amount.inputs[1])
+        air.inputs["Color"].default_value = (.24, .29, .37, 1)
+        link.new(amount.outputs[0], mix.inputs["Fac"])
+        link.new(surface, mix.inputs[1])
+        link.new(air.outputs[0], mix.inputs[2])
+        link.new(mix.outputs[0], end.inputs["Surface"])
+    scene.render.use_persistent_data = True  # only the camera moves
+    scene.render.image_settings.file_format, scene.render.image_settings.quality = "JPEG", 95
+    for n in [n for n in range(1, len(PATH) + 1) if not any(a.startswith("--only=") for a in sys.argv) or n in ONLY]:
+        camera.location = ORIGIN + PATH[n - 1]
+        scene.render.filepath = str(OUT / f"walk-{n:04d}.jpg")
+        started = time.time()
+        bpy.ops.render.render(write_still=True)
+        print(f"frame {n} of {len(PATH)} rendered in {time.time() - started:.1f} s", flush=True)
+    print("DONE", OUT)
+    sys.exit()
 names = [n for n in range(1, 8) if n in ONLY]
 for n in names:
     camera.location = ORIGIN + EYES[n - 1]
