@@ -41,7 +41,7 @@ OUT = Path(next(a for a in sys.argv[1:] if not a.startswith("-")))
 OUT.mkdir(parents=True, exist_ok=True)
 ONLY = [int(n) for a in sys.argv if a.startswith("--only=") for n in a[7:].split(",")] or range(1, 8)
 WALK = next(([float(v) for v in a[7:].split(",")] for a in sys.argv if a.startswith("--walk=")), None)
-WIDTH, SAMPLES = (2048, 12) if DRAFT else (4096, 40) if WALK else (6144, 72)
+WIDTH, SAMPLES = (2048, 12) if DRAFT else (4096, 64) if WALK else (6144, 72)
 scene = city.scene
 # Local axes in metres: x runs down the street to the east, y = 0 in the middle, z = 0 near the eye point
 ORIGIN = np.array([3322., city.NODE["u7"][1], 168.])
