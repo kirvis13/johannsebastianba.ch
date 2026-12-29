@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Play, BookOpen, Info } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
@@ -45,6 +45,19 @@ const homeSchemas = [
 const HomePageV4 = () => {
     const { t } = useLanguage();
     const navigate = useNavigate();
+    const videoRef = useRef(null);
+
+    // React sets `muted` only as a property, so the prerendered HTML lacks the
+    // attribute and Safari blocks autoplay. Set it and start playback ourselves.
+    useEffect(() => {
+        const video = videoRef.current;
+        if (!video) return;
+        video.muted = true;
+        video.setAttribute('muted', '');
+        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        // Rejected when the browser refuses autoplay (e.g. low power mode): the poster stays
+        video.play().catch(() => {});
+    }, []);
 
     const handleStart = () => {
         navigate('/play/kommt-ihr-toechter');
@@ -62,6 +75,7 @@ const HomePageV4 = () => {
             {/* Background Video */}
             <div className="absolute inset-0 pointer-events-none overflow-hidden">
                 <video
+                    ref={videoRef}
                     autoPlay
                     loop
                     muted
