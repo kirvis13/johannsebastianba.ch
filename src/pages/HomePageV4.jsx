@@ -81,28 +81,28 @@ const HomePageV4 = () => {
                     muted
                     playsInline
                     poster="/images/hero-poster.webp"
-                    className="absolute inset-0 w-full h-full object-cover opacity-40 grayscale-[20%]"
+                    className="absolute inset-0 w-full h-full object-cover opacity-75 grayscale-[10%]"
                 >
                     {/* With reduced motion no source matches, so only the poster is shown */}
                     <source src="/videos/hero-720.mp4" type="video/mp4" media="(prefers-reduced-motion: no-preference) and (max-width: 768px)" />
                     <source src="/videos/hero.mp4" type="video/mp4" media="(prefers-reduced-motion: no-preference)" />
                 </video>
             </div>
-            <div className="absolute inset-0 bg-gradient-to-b from-neutral-900/0 via-neutral-900/50 to-neutral-950 pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-b from-neutral-950/30 via-neutral-950/30 to-neutral-950/70 pointer-events-none" />
 
             {/* Main Content */}
-            <article className="z-10 max-w-5xl w-full flex flex-col items-center text-center space-y-8 animate-in fade-in duration-1000 -mt-12">
+            <article className="z-10 max-w-5xl w-full flex flex-col items-center text-center space-y-8 [text-shadow:0_1px_10px_rgb(0_0_0/0.9)] animate-in fade-in duration-1000 -mt-12">
 
                 {/* Header */}
                 <header className="space-y-4 lg:min-h-[14rem]">
-                    <span className="text-mp-gold/60 uppercase tracking-[0.3em] text-xs md:text-sm font-medium">
+                    <span className="text-mp-gold uppercase tracking-[0.3em] text-xs md:text-sm font-medium">
                         Johann Sebastian Bach
                     </span>
                     <h1 className="text-4xl md:text-6xl lg:text-7xl font-serif text-mp-gold tracking-tight drop-shadow-2xl flex flex-col md:block items-center justify-center gap-2">
                         <span>{t('title').split(' ')[0]}</span>
                         <span className="md:ml-4">{t('title').split(' ').slice(1).join(' ')}</span>
                     </h1>
-                    <p className="block text-xl md:text-3xl text-neutral-300 mt-2 font-light italic tracking-widest font-sans opacity-80">
+                    <p className="block text-xl md:text-3xl text-neutral-100 mt-2 font-light italic tracking-widest font-sans">
                         {t('subtitle')}
                     </p>
                 </header>
@@ -111,7 +111,7 @@ const HomePageV4 = () => {
                 <div className="py-4">
                     <button
                         onClick={handleStart}
-                        className="group relative inline-flex items-center justify-center gap-3 px-8 py-4 bg-mp-gold text-neutral-950 rounded-sm overflow-hidden transition-all duration-300 hover:scale-105 hover:shadow-[0_0_30px_rgba(212,175,55,0.3)]"
+                        className="group relative inline-flex items-center justify-center gap-3 px-8 py-4 bg-mp-gold text-neutral-950 [text-shadow:none] rounded-sm overflow-hidden transition-all duration-300 hover:scale-105 hover:shadow-[0_0_30px_rgba(212,175,55,0.3)]"
                         aria-label={t('start') || "Start Listening"}
                     >
                         <div className="absolute inset-0 bg-white/20 translate-y-full group-hover:translate-y-0 transition-transform duration-500 ease-out" />
@@ -135,7 +135,7 @@ const HomePageV4 = () => {
                         <h3 className="text-lg font-serif text-white mb-2 group-hover:text-mp-gold transition-colors">
                             {t('nav_anatomy') || "Discover"}
                         </h3>
-                        <p className="text-sm text-neutral-300 group-hover:text-neutral-200 leading-relaxed">
+                        <p className="text-sm text-neutral-100 group-hover:text-white leading-relaxed">
                             {t('discover_cta') || "Explore the forms, layers, and hidden codes."}
                         </p>
                     </button>
@@ -150,7 +150,7 @@ const HomePageV4 = () => {
                         <h3 className="text-lg font-serif text-white mb-2 group-hover:text-mp-gold transition-colors">
                             {t('nav_story') || "The Story"}
                         </h3>
-                        <p className="text-sm text-neutral-300 group-hover:text-neutral-200 leading-relaxed">
+                        <p className="text-sm text-neutral-100 group-hover:text-white leading-relaxed">
                             {t('story_cta') || "Follow the timeline of the Passion."}
                         </p>
                     </button>
