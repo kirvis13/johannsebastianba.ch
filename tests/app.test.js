@@ -101,6 +101,9 @@ test('browser', { concurrency: 4 }, async t => {
                 await page.evaluate(time => { window.player.time = time; }, time);
                 await sleep(500);
             };
+            // The address changes before the next page has loaded; the player closes only then
+            const leftPlayer = path => page.waitForFunction(
+                p => location.pathname === p && !document.querySelector('[title="Next chapter"]'), {}, path);
             const assertResumed = async time => {
                 await ready(page);
                 assert.equal(slug(page), 'erbarme-dich-mein-gott');
@@ -110,12 +113,12 @@ test('browser', { concurrency: 4 }, async t => {
             // The page stays, so forget the old player before waiting for the new one
             await page.evaluate(() => { window.player = null; });
             await clickLink(page, 'story');
-            await page.waitForFunction(() => location.pathname === '/story');
+            await leftPlayer('/story');
             await page.goBack();
             await assertResumed(5300);
             await page.evaluate(() => { window.player = null; });
             await clickLink(page, 'about bach');
-            await page.waitForFunction(() => location.pathname === '/about');
+            await leftPlayer('/about');
             await clickLink(page, 'experience');
             await assertResumed(5300);
         }),
