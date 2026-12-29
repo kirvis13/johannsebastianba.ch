@@ -4,7 +4,8 @@ Trial, not shown on the site. The street is an assumption: no street has been ex
 come from cityPlan.json, its slope from the survey of 1865, the plots and heights of the houses from render-map.py.
 Doors, windows, plaster, shops and everything on the street are an artist's impression, after finds elsewhere in
 Jerusalem: the low steps follow the excavated stepped street, the stone jars the houses of the Upper City. The
-shops are shut and there are no figures. Late morning at the start of April.
+shops are shut and there are no figures. The sagging walls, straw, sacks, baskets, firewood and washing are invented too.
+Late morning at the start of April.
 
 Scanned surfaces, plants and the photographed sky come from Poly Haven (polyhaven.com, CC0) and are downloaded once.
 
@@ -31,7 +32,7 @@ from shapely.geometry import LineString, Point, Polygon
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 city = importlib.import_module("render-map")
 kit = importlib.import_module("scene_kit")
-from scene_kit import (WHITE, Mesh, box, cloth, lathe, leafy, masonry, merlons, moulding, palm,  # noqa: E402
+from scene_kit import (WHITE, Mesh, box, lathe, leafy, masonry, merlons, moulding, palm,  # noqa: E402
                        rng, scans, scatter, slabs, tube, turned, worn)
 
 began = time.process_time()
@@ -139,7 +140,7 @@ ROCK = (("worn_rock_natural_01", 1.3, .9, .03), ("concrete_wall_003", 3.4, .35, 
 stone = worn("set-stone", bump=1.1, streaks=.4, grain=.7, dirt=.75, scanned=ROCK)
 plaster = worn("set-plaster", bump=.8, streaks=.5, grain=.55, dirt=.5, per_block=False,
                scanned=(("concrete_wall_003", 2.6, .42, .012), ("dry_ground_rocks", 3.1, .12, .004)))
-paving = worn("set-paving", rough=(.42, .85), dirt=.75, streaks=0, bump=.7, grain=.6,
+paving = worn("set-paving", rough=(.42, .85), dirt=.85, streaks=0, bump=.7, grain=.75, dust=.75,
               scanned=(("sandstone_cracks", 2.0, .85, .035), ("concrete_wall_003", 5.0, .30, .006)))
 soil = worn("set-soil", (.33, .25, .16), dirt=0, streaks=0, bump=2)
 wood = worn("set-wood", (.19, .12, .07), rough=(.55, .85), streaks=.4, bump=.5, dirt=.4, scanned=(("wood_planks_dirt", 1.7, 1, .02),))
@@ -147,13 +148,19 @@ grey_wood = worn("set-grey-wood", (.27, .21, .15), rough=(.6, .9), streaks=.4, b
 iron = worn("set-iron", (.07, .055, .045), rough=(.45, .7), bump=.4, streaks=0, dirt=0, metallic=.6)
 clay = worn("set-clay", bump=.35, streaks=.2, dirt=.35)
 dark = worn("set-dark", (.012, .010, .008), dirt=0, streaks=0)
-linen, madder = cloth("set-linen", (.60, .53, .41)), cloth("set-madder", (.30, .085, .055))
+WEAVE = (("rough_linen", .45, .9, .0015),)
+linen, madder = (worn(f"set-{name}", colour, rough=(.85, 1), bump=.12, dirt=.3, streaks=.45, grain=.5, scanned=WEAVE)
+                 for name, colour in (("linen", (.55, .47, .345)), ("madder", (.27, .085, .055))))
+woven = worn("set-woven", rough=(.85, 1), bump=.12, dirt=.3, streaks=.15, grain=.35, per_block=False, scanned=WEAVE)  # colour per piece
+sacking = worn("set-sacking", (.33, .245, .15), rough=(.85, 1), bump=.25, dirt=.6, streaks=.2, scanned=(("hessian_230", .5, .9, .004),))
+hemp = worn("set-hemp", (.30, .225, .135), rough=(.85, 1), bump=.3, dirt=.4, streaks=0)
+straw = worn("set-straw", (.56, .42, .19), rough=(.5, .8), bump=.1, dirt=.3, streaks=0)
 leaves = leafy("set-leaf", (.09, .115, .035), (.18, .22, .05))
 distant = worn("set-distant", bump=2.2, streaks=.3, grain=1, dirt=0, scanned=(("concrete_wall_003", 4.5, .8, .03),))
 for name in ("houses", "monuments"):  # the rest of the city keeps its shape and gets weathered walls
     bpy.data.objects[name].data.materials[0] = distant
 
-parts = {name: Mesh() for name in ("stone", "plaster", "wood", "grey_wood", "iron", "clay", "dark", "linen", "madder", "paving", "soil")}
+parts = {name: Mesh() for name in ("stone", "plaster", "wood", "grey_wood", "iron", "clay", "dark", "linen", "madder", "woven", "sacking", "hemp", "paving", "soil")}
 
 # --- Paving -------------------------------------------------------------------------------------
 rects = []
@@ -220,7 +227,14 @@ for x0, x1 in ((WEST - .5, WEST), (EAST, EAST + .5)):  # a row of blocks across,
 
 # --- Houses -------------------------------------------------------------------------------------
 # A front is built along +x, facing -y, and then turned into place.
-def coursed(mesh, width, z0, z1, holes, course, colour, bed=0.):
+def grime(x, z, foot, seed):
+    """How much a wall darkens towards the ground: rising damp, splashes and dust, with an uneven edge."""
+    high = z - np.interp(x, np.arange(len(foot)) * .5, foot)
+    edge = .42 + .20 * city.noise(x + seed * 37., z, 1.1, 91) + .08 * city.noise(x + seed * 37., z, .25, 92)
+    return np.clip(1.25 - high / np.clip(edge, .12, None), 0, 1) * .55
+
+
+def coursed(mesh, width, z0, z1, holes, course, colour, bed=0., foot=None):
     """Wall of roughly dressed stones that leaves the openings free."""
     marks = [z0]
     for h in sorted(h for hole in holes for h in hole[2:]):  # no slivers: the frames cover the difference
@@ -252,7 +266,13 @@ def coursed(mesh, width, z0, z1, holes, course, colour, bed=0.):
                     verts = [[(c + d) / 2 + signs[k, 0] * (half[0] - inset) + shake[k, 0], y - out, (a + b) / 2 + signs[k, 1] * (half[1] - inset) + shake[k, 1]]
                              for inset, y in rings for k in range(4)]
                     faces = [[4 * r + k, 4 * r + (k + 1) % 4, 4 * r + 4 + (k + 1) % 4, 4 * r + 4 + k] for r in range(3) for k in range(4)]
-                    mesh.add(verts, faces + [[12, 13, 14, 15]], colour * rng.normal(1, .10) * (1 + rng.normal(0, .03, 3)))
+                    tone = colour * rng.normal(1, .10) * (1 + rng.normal(0, .03, 3))
+                    if foot is not None:
+                        tone = tone * (1 - float(grime(np.array([(c + d) / 2]), np.array([(a + b) / 2]), foot, 1)[0]) * DAMP)
+                    mesh.add(verts, faces + [[12, 13, 14, 15]], tone)
+
+
+DAMP = np.array([.72, .84, 1.])  # dirt takes away more blue than red
 
 
 def lines(a, b, marks, cell):
@@ -273,7 +293,7 @@ def panel(width, z0, z1, holes, cell):
     return u, v, mu, mv, quads, keep
 
 
-def coat(mesh, width, z0, z1, holes, cell, colour, loss, seed, foot):
+def coat(mesh, width, z0, z1, holes, cell, colour, loss, seed, foot, spouts=()):
     """Hand-smoothed plaster that has come off in places, most of all near the ground."""
     u, v, mu, mv, quads, keep = panel(width, z0, z1, holes, cell)
     loose = np.random.default_rng(seed)  # shifted grid points: a ragged edge in place of small square steps
@@ -287,6 +307,18 @@ def coat(mesh, width, z0, z1, holes, cell, colour, loss, seed, foot):
     y = -(.040 + lumps) * np.clip(field / .05, -1, 1)  # a broken edge, not a slope
     y -= .012
     tone = colour * (1 + .07 * np.clip(city.noise(mu + s, mv, 2.4, 86), -1.5, 1.5))[..., None]
+    mended = np.clip((city.noise(mu + s, mv, 1.25, 93) - .75) / .05, 0, 1) * (mv - z0 > .8)  # later coats of plaster, paler
+    tone = tone * (1 + .17 * mended[..., None])
+    dark = grime(mu, mv, foot, seed)
+    for x in spouts:  # a run of dirt under every rain spout
+        drop = np.clip((z1 - .70) - mv, 0, None)
+        run = np.exp(-(((mu - x + .05 * city.noise(mv, mu * 0 + s, .8, 94)) / (.075 + .035 * drop)) ** 2)) * np.exp(-drop / 2.2) * (drop > 0)
+        dark = np.maximum(dark, .75 * run * (.75 + .25 * np.clip(city.noise(mu + s, mv * .2, .07, 95), -1, 1)))
+    for a, b, c, _ in holes:  # and under the corners of the sills
+        for x in (a - .12, b + .12):
+            drop = np.clip(c - .1 - mv, 0, None)
+            dark = np.maximum(dark, .5 * np.exp(-(((mu - x) / (.05 + .03 * drop)) ** 2)) * np.exp(-drop / .7) * (drop > 0))
+    tone = tone * (1 - dark[..., None] * DAMP)
     mesh.add(np.stack([u, y, v], -1), quads[keep], tone[keep])
     for end in (0, -1):  # close the layer at the corners of the house
         n = len(v)
@@ -443,12 +475,9 @@ for i in rebuilt:
                     x += w + rng.uniform(1.5, 3.6)
             holes = [job[1] for job in jobs]
             foot = np.interp(np.arange(0, width + .5, .5), (0, width / 2, width), [level_at(x) for x in (0, width / 2, width)])
-            coursed(p["stone"], width, low, top - .02, holes, course if reach < 40 else course * 1.6, LIMESTONE * rng.normal(1, .04), .0)
+            coursed(p["stone"], width, low, top - .02, holes, course if reach < 40 else course * 1.6, LIMESTONE * rng.normal(1, .04), .0, foot)
             u_, v_, _, _, quads, keep = panel(width, low, top - .03, holes, 2)  # mortar between the stones
             p["stone"].add(np.stack([u_, 0 * u_ + .028, v_], -1), quads[keep], LIMESTONE * .72)
-            if not dressed:
-                cell = .12 if DRAFT else .022 if reach < 9 else .06 if reach < 25 else .12
-                coat(p["plaster"], width, low, top - .03, holes, cell, colour, loss, int(i) + 5 * k, foot)
             for make, hole, extra in jobs:
                 make(p, *hole, extra)
                 if make is not window and abs(abs(middle[1]) - HALF) < .2:
@@ -458,12 +487,17 @@ for i in rebuilt:
                 x0, x1, c, d = hole[0], hole[1], hole[2] - .02, hole[3] + .02  # sides of the opening, clear of sill and lintel
                 p["stone"].add([(x0, -.01, c), (x0, .4, c), (x0, .4, d), (x0, -.01, d), (x1, -.01, c), (x1, .4, c), (x1, .4, d), (x1, -.01, d)],
                                [[0, 1, 2, 3], [4, 7, 6, 5], [3, 2, 6, 7], [0, 4, 5, 1]], LIMESTONE * .9)
+            spouts = []
             for x in np.arange(.8, width - .5, rng.uniform(2.6, 4)):  # rain spouts below the edge of the roof
                 if rng.random() < .5:
+                    spouts.append(x)
                     tube(p["clay"], [(x, .1, top - .72), (x, -.12, top - .74), (x, -.34, top - .79)], .055, 10, (.50, .27, .16))
             if rng.random() < .35 and i not in UPPER:  # ends of the roof beams
                 for x in np.arange(.5, width - .3, rng.uniform(.55, .75)):
                     tube(p["grey_wood"], [(x, .1, top - 1.02), (x, -.08, top - 1.02), (x, -rng.uniform(.14, .26), top - 1.02)], rng.uniform(.055, .075), 9)
+            if not dressed:
+                cell = .12 if DRAFT else .022 if reach < 9 else .06 if reach < 25 else .12
+                coat(p["plaster"], width, low, top - .03, holes, cell, colour, loss, int(i) + 5 * k, foot, spouts)
         x = 0.  # top of the parapet, rounded by hand
         while x < width:
             long = min(rng.uniform(.8, 1.7), width - x)
@@ -547,6 +581,135 @@ for shift in (0, .42):
 for t in np.linspace(.08, .94, 10):
     tube(parts["grey_wood"], [(x - .03, -HALF + .75 - .65 * t, z + 3.4 * t), (x + .21, -HALF + .75 - .65 * t, z + 3.4 * t), (x + .45, -HALF + .75 - .65 * t, z + 3.4 * t)], .019, 7)
 
+# --- Signs of life: a random series of its own, so the houses stay the same --------------------------
+life = np.random.default_rng(31)
+
+
+def standing(x, side, half, off):
+    """A free place against the houses, now taken: x, y and height."""
+    x = free(x, side, half)
+    taken.append((side, x - half, x + half))
+    return x, side * (HALF - off), float(slope(x)) + .15
+
+
+def hanging(mesh, x, y0, y1, z0, z1, tint, seed):
+    """A cloth over a rope along y, in folds that deepen towards the hem."""
+    n, m = max(24, round((y1 - y0) / .018)), 60
+    u, v = np.meshgrid(np.linspace(0, 1, n), np.linspace(-1, 1, m))
+    long = np.where(v > 0, 1, .82)  # the back hangs less low
+    drop = np.abs(v) * long
+    y = y0 + u * (y1 - y0) + .05 * drop * city.noise(u * 1.3 + seed, v, .5, 71)
+    fold = .055 * np.sin(u * (y1 - y0) * 19 + 1.6 * city.noise(u + seed, v * .2, .35, 72)) + .035 * city.noise(u * 2 + seed, v * .4, .3, 73)
+    off = np.sign(v) * (.012 + .03 * drop) + fold * drop ** .7 + .05 * drop ** 2
+    z = rope_z(y, *ROPE) - np.sqrt((drop * (z1 - z0)) ** 2 + .0002) + .012
+    index = np.arange(u.size).reshape(u.shape)
+    mesh.add(np.stack([x + off, y, z], -1), np.stack([index[:-1, :-1], index[:-1, 1:], index[1:, 1:], index[1:, :-1]], -1).reshape(-1, 4), tint)
+
+
+def rope_z(y, high_a, high_b, sag):
+    k = np.clip((np.asarray(y) + HALF) / (2 * HALF), 0, 1)
+    return high_a + (high_b - high_a) * k - sag * 4 * k * (1 - k)
+
+
+def sack(x, side, k, off=.36):
+    """A full sack, slumped and tied at the neck."""
+    x, y, z = standing(x, side, .30 * k, off)
+    a, h = np.meshgrid(np.linspace(0, 2 * math.pi, 72, endpoint=False), np.linspace(0, 1, 60))
+    r = np.interp(h, [0, .03, .14, .36, .60, .76, .84, .88, .94, 1], [0, .22, .285, .29, .235, .13, .055, .05, .09, .11])
+    seed = life.uniform(0, 50)
+    r = r * (1 + .10 * city.noise(np.cos(a) + seed, np.sin(a) + h * 2, .8, 74)) + .012 * np.sin(a * 13 + 5 * city.noise(h + seed, 0 * h, .4, 75)) * np.exp(-((h - .82) / .16) ** 2)
+    lean = .09 * h ** 2
+    index = np.arange(a.size).reshape(a.shape)
+    ring = np.roll(index, -1, 1)
+    parts["sacking"].add(np.stack([x + (r * np.cos(a) * 1.08 + lean * math.cos(seed)) * k, y + (r * np.sin(a) * .92 + lean * -side * .5) * k, z + h * .74 * k], -1),
+                         np.stack([index[:-1], ring[:-1], ring[1:], index[1:]], -1).reshape(-1, 4))
+    t = np.linspace(0, 4 * math.pi, 50)
+    tube(parts["hemp"], np.c_[x + (.062 * np.cos(t) + .068 * math.cos(seed)) * k, y + (.062 * np.sin(t) - side * .034) * k, z + (.625 + .012 * t / math.pi / 2) * k], .008, 6)
+
+
+def bundle(x, side, long, n):
+    """Firewood stacked along the wall."""
+    x, y, z = standing(x, side, long / 2 + .1, .24)
+    row, count, stack = 0, 0, []
+    while count < n:
+        width = 6 - row // 2
+        for k in range(width):
+            stack.append((side * (k - (width - 1) / 2) * .068, .035 + row * .058))
+            count += 1
+        row += 1
+    for dy, dz in stack:
+        bend, r, end = life.normal(0, .014, (2, 4)), life.uniform(.020, .036), life.normal(0, .07, 2)
+        at = np.linspace(-long / 2 + end[0], long / 2 + end[1], 4)
+        tube(parts["grey_wood"], np.c_[x + at, y + dy + bend[0], z + dz + bend[1] * .6], np.linspace(r, r * life.uniform(.6, 1), 4), 9)
+        for a in (0, -1):  # sawn or broken ends
+            lathe(parts["wood"], (x + at[a], y + dy + bend[0, a], z + dz + bend[1, a] * .6), [(0, -.004), (r * .55, -.004), (r * .55, .004), (0, .004)], 8)
+
+
+bundle(4.4, -1, .95, 34)
+sack(9.9, 1, 1.)
+sack(10.6, 1, .86)
+sack(14.6, -1, .95)
+sack(-2.4, -1, 1.)
+baskets, fruit = [], []
+for x, side, k in ((5.3, 1, 1.15), (11.6, 1, 1.2), (8.6, -1, 1.2), (1.2, 1, 1.1), (16.0, 1, 1.2), (-1.0, -1, 1.15)):
+    x, y, z = standing(x, side, .22 * k, .27)
+    baskets.append((x, y, z, k))
+for x, y, z, k in baskets[:2]:
+    for _ in range(26):
+        r, a = .125 * k * math.sqrt(life.random()), life.uniform(0, 2 * math.pi)
+        fruit.append((x + r * math.cos(a) * 1.1, y + r * math.sin(a) * .85, z + .045 + .055 * life.random() + .05 * (1 - r / (.125 * k)), life.uniform(.55, .72)))
+
+ROPE = (0, 0, 0)
+BLEACHED, BROWN, BLUE, OCHRE = WHITE * .98, (.33, .24, .15), (.17, .20, .26), (.52, .43, .29)
+# ropes from house to house, above head height: place, height, start of the folds, and per cloth the colour, width and drop
+for x, across, seed, wash in ((9.4, 4.55, 3, ((BLEACHED, 1.25, 1.2), (BLUE, .9, 1.35), (OCHRE, 1.5, .85))),
+                              (15.8, 4.7, 11, ((BROWN, .85, 1.1), (OCHRE, 1.1, 1.3), (BLEACHED, .55, .7), (BLEACHED, .6, .65))),
+                              (-4.6, 4.6, 23, ((OCHRE, 1.3, 1.0), (BLEACHED, 1.2, 1.3), (BROWN, 1.0, 1.15)))):
+    ROPE = (float(slope(x)) + across, float(slope(x)) + across + .5, .30)
+    y = np.linspace(-HALF - .05, HALF + .05, 40)
+    tube(parts["hemp"], np.c_[np.full(40, x), y, rope_z(y, *ROPE)], .011, 7)
+    at = -3.4 + .8 * life.random()
+    for tint, wide, drop in wash:
+        if at + wide > 3.5:
+            break
+        hanging(parts["woven"], x, at, at + wide, 0, drop, np.array(tint), seed + at)
+        at += wide + life.uniform(.12, .7)
+
+# A coil of rope and a mat against the wall
+x, y, z = standing(12.9, -1, .3, .30)
+t = np.linspace(0, 2 * math.pi * 7, 260)
+r = .20 + .025 * np.sin(t * .37)
+tube(parts["hemp"], np.c_[x + r * np.cos(t), y + r * np.sin(t), z + .018 + .012 * t / math.pi / 2 + .006 * np.sin(t * 1.7)], .013, 7)
+
+
+# --- Nothing is straight: walls lean and bulge, lintels and roof lines sag ----------------------------
+def settle(v):
+    side = np.sign(v[:, 1])
+    high = v[:, 2] - slope(v[:, 0])
+    k = np.clip((np.abs(v[:, 1]) - 2.2) / 1.6, 0, 1) * np.clip(high / 1.4, 0, 1) * np.clip((v[:, 0] - WEST) / 4, 0, 1) * np.clip((EAST - v[:, 0]) / 4, 0, 1)
+    k = k * (np.abs(v[:, 1]) < 16)
+    s = v[:, 0] + 90 * side
+    out = np.empty_like(v)
+    out[:, 0] = v[:, 0] + k * .035 * city.noise(s, v[:, 2], 3.6, 61)
+    out[:, 1] = v[:, 1] + k * (.060 * city.noise(s, v[:, 2], 3.2, 62) + .022 * high * city.noise(s, 0 * s, 7.5, 63))
+    out[:, 2] = v[:, 2] + k * (.050 * city.noise(s, 0 * s, 2.9, 64) + .018 * high * city.noise(s, 0 * s, 9., 65))
+    return out
+
+
+SAND, start = np.array([.40, .315, .205]), 0
+for k, (v, f) in enumerate(zip(parts["paving"].verts, parts["paving"].faces)):  # sand gathers along the houses and in the joints
+    spot = v[f - start].mean(1)
+    start += len(v)
+    off = np.clip(3.74 - np.abs(spot[:, 1]), 0, None)
+    patch = .5 + .9 * city.noise(spot[:, 0], spot[:, 1], .9, 78) + .45 * city.noise(spot[:, 0], spot[:, 1], .22, 79)
+    share = np.clip(np.exp(-off / .5) * (.55 + patch) + .22 * np.clip(patch - .6, 0, 1), 0, .85)
+    low = np.clip((np.median(v[:, 2]) - spot[:, 2] - .008) / .03, 0, 1) if abs(spot[:, 1]).max() < HALF else 0 * off
+    share = np.maximum(share, .8 * low)[:, None]
+    parts["paving"].tints[k] = parts["paving"].tints[k] * (1 - share) + SAND * share
+for name, part in parts.items():
+    if name not in ("paving", "soil"):
+        part.verts = [settle(v) for v in part.verts]
+
 # --- City wall and the towers of Herod ------------------------------------------------------------
 wall, trim = Mesh(), Mesh()
 for x in np.arange(-77, 38, 5.):
@@ -563,9 +726,9 @@ wall.build("wall", stone)
 trim.build("trim", stone)
 
 for name, mat in (("stone", stone), ("plaster", plaster), ("wood", wood), ("grey_wood", grey_wood), ("iron", iron), ("clay", clay), ("dark", dark),
-                  ("linen", linen), ("madder", madder), ("paving", paving), ("soil", soil)):
+                  ("linen", linen), ("madder", madder), ("woven", woven), ("sacking", sacking), ("hemp", hemp), ("paving", paving), ("soil", soil)):
     if parts[name].count:
-        parts[name].build(name.replace("_", "-"), mat, smooth=name in ("paving", "plaster", "clay", "linen", "madder"))
+        parts[name].build(name.replace("_", "-"), mat, smooth=name in ("paving", "plaster", "clay", "linen", "madder", "woven", "sacking", "hemp"))
 bpy.data.objects["set-plaster"].data.set_sharp_from_angle(angle=math.radians(38))  # broken edges stay crisp
 
 # --- Plants ---------------------------------------------------------------------------------------
@@ -594,11 +757,44 @@ for k, source in enumerate(rocks):
     size = np.clip(rng.lognormal(-3.5, .55, (which == k).sum()), .012, .10) / max(source.dimensions)
     scatter(f"grit-{k}", source, grit[which == k], size, tilt=.3)
 
+baskets_a = scans("wicker_basket_01", .85, (1, .93, .82))[0]
+scatter("baskets", baskets_a, [b[:3] for b in baskets], [b[3] for b in baskets])
+scatter("fruit", scans("food_pomegranate_01", .9, (1, .9, .85))[0], [f[:3] for f in fruit], [f[3] for f in fruit], tilt=.5)
+
+
+def on_paving(n, spread):
+    """Places on the treads, most of them near the houses."""
+    x = life.uniform(WEST, EAST, n)
+    y = life.choice([-1, 1], n) * (3.68 - np.minimum(life.exponential(spread, n), 3.6))
+    return np.stack([x, y, tread_z[np.clip(np.searchsorted(tread_x, x) - 1, 0, None)] + .004], -1)
+
+
+for k in range(6):  # wisps of straw, blown together in places
+    wisp = Mesh()
+    for _ in range((3, 6, 10, 16, 24, 34)[k]):
+        long, turn, away = life.uniform(.05, .19), life.uniform(0, 2 * math.pi), life.normal(0, .05 + .012 * k, 2)
+        t = np.linspace(-.5, .5, 5)
+        bow = long * life.normal(0, .12) * (1 - 4 * t ** 2)
+        along, across = np.array([math.cos(turn), math.sin(turn)]), np.array([-math.sin(turn), math.cos(turn)])
+        flat = away + t[:, None] * long * along + bow[:, None] * across
+        tube(wisp, np.c_[flat, life.uniform(.004, .012 + .003 * k) + t * long * life.normal(0, .06)], life.uniform(.0014, .0026), 5)
+    source = city.add_mesh(f"set-wisp-{k}", np.concatenate(wisp.verts), np.concatenate(wisp.faces), straw)
+    at = on_paving(5200 // (k + 1), .55)
+    at = at[city.noise(at[:, 0], at[:, 1], 1.5, 76) + .5 * city.noise(at[:, 0], at[:, 1], .4, 77) > life.normal(.45, .3, len(at))]
+    scatter(f"straw-{k}", source, at, life.uniform(.8, 1.25, len(at)))
+    bpy.data.objects.remove(source)
+n = 1500  # crumbs of plaster under the walls that lose it
+x, side = life.uniform(WEST, EAST, n), life.choice([-1, 1], n)
+crumbs = np.c_[x, side * (4.36 - np.minimum(life.exponential(.10, n), .55)), slope(x) + .15]
+which = life.integers(0, len(rocks), n)
+for k, source in enumerate(rocks):
+    scatter(f"crumbs-{k}", source, crumbs[which == k], np.clip(life.lognormal(-3.9, .55, (which == k).sum()), .008, .07) / max(source.dimensions), tilt=.4)
+
 # --- Late morning light and camera ------------------------------------------------------------------
-azimuth, altitude = math.radians(140), math.radians(55)
+azimuth, altitude = math.radians(130), math.radians(46)
 sun = city.sun
 sun.rotation_euler = (math.pi / 2 - altitude, 0, math.pi - azimuth)
-sun.data.energy, sun.data.angle, sun.data.color = 5.2, math.radians(.53), (1, .90, .76)
+sun.data.energy, sun.data.angle, sun.data.color = 5.6, math.radians(.53), (1, .85, .66)
 kit.photographed_sky("kloofendal_48d_partly_cloudy_puresky", azimuth, light=.62, backdrop=.50)
 camera = city.camera
 camera.data.type, camera.data.panorama_type, camera.data.clip_start, camera.data.clip_end = "PANO", "EQUIRECTANGULAR", .05, 9000
@@ -623,12 +819,12 @@ if WALK:
         view, power, less = n.new("ShaderNodeCameraData"), n.new("ShaderNodeMath"), n.new("ShaderNodeMath")
         less.operation, less.inputs[1].default_value = "SUBTRACT", 60
         link.new(view.outputs["View Distance"], less.inputs[0])
-        power.operation, power.inputs[0].default_value = "POWER", math.exp(-1 / 2600)
+        power.operation, power.inputs[0].default_value = "POWER", math.exp(-1 / 1300)
         link.new(less.outputs[0], power.inputs[1])
         amount.operation, amount.use_clamp = "SUBTRACT", True
         link.new(ray.outputs["Is Camera Ray"], amount.inputs[0])
         link.new(power.outputs[0], amount.inputs[1])
-        air.inputs["Color"].default_value = (.24, .29, .37, 1)
+        air.inputs["Color"].default_value = (.20, .205, .215, 1)
         link.new(amount.outputs[0], mix.inputs["Fac"])
         link.new(surface, mix.inputs[1])
         link.new(air.outputs[0], mix.inputs[2])

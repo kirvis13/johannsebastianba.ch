@@ -122,7 +122,7 @@ def scans(asset, saturation, colour):
     return list(found.values())
 
 
-def worn(name, colour=None, rough=(.7, .95), bump=1., dirt=.6, streaks=.35, grain=1., metallic=0., splash=0., scanned=(), per_block=True):
+def worn(name, colour=None, rough=(.7, .95), bump=1., dirt=.6, streaks=.35, grain=1., metallic=0., splash=0., scanned=(), per_block=True, dust=0.):
     """Weathered surface: tint per block, blotches, rain streaks, dirt in the corners, pits and soft edges.
 
     scanned = (asset, metres per tile, strength, relief in metres): photographed detail, relative to its own average
@@ -202,6 +202,8 @@ def worn(name, colour=None, rough=(.7, .95), bump=1., dirt=.6, streaks=.35, grai
         lift.inputs[1].default_value = -2.6
         link.new(split.outputs[2], lift.inputs[2])
         out = blend("MULTIPLY", ramp(lift.outputs[0], origin[2] - 1.5, origin[2] + .5, splash, 0), out, (.56, .47, .37))
+    if dust:  # blown sand that stays behind in patches
+        out = blend("MIX", ramp(noise(.8, 9), .44, .72, 0, dust), out, (.47, .375, .255))
     if dirt:
         ao = n.new("ShaderNodeAmbientOcclusion")
         ao.samples, ao.inputs["Distance"].default_value = 6, .22
