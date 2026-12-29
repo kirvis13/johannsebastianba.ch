@@ -1,4 +1,4 @@
-"""Shared by the detailed scenes (render-gethsemane.py, render-praetorium.py, render-golgotha.py): scanned materials and models,
+"""Shared by the detailed scenes (render-gethsemane.py, render-praetorium.py, render-golgotha.py, render-street.py): scanned materials and models,
 Herodian masonry and the photographed sky. Scans come from Poly Haven (polyhaven.com, CC0) and are
 downloaded once to the temporary folder.
 """
@@ -240,6 +240,13 @@ def leafy(name, colour, back):
     return mat
 
 
+def cloth(name, colour):
+    mat, n, link, shader = nodes_of(name)
+    shader.inputs["Base Color"].default_value, shader.inputs["Roughness"].default_value = (*colour, 1), .9
+    shader.inputs["Sheen Weight"].default_value = .3
+    return mat
+
+
 def photographed_sky(asset, azimuth, light, backdrop, quantile=.985, size="4k"):
     """A panorama as sky, turned so that its own sun stands at azimuth; the sun itself is cut out and is a lamp."""
     n, link, background = scene.world.node_tree.nodes, scene.world.node_tree.links, city.background
@@ -305,9 +312,8 @@ def box(mesh, x0, x1, y0, y1, z0, z1, tint=LIMESTONE, bevel=.015):
             if len(differ) == 1:
                 p, q = [k for k in range(3) if k != differ[0]]
                 faces.append([a + 8 * p, other + 8 * p, other + 8 * q, a + 8 * q])
-    faces += [[a, a + 8, a + 16, a + 16] for a in range(8)]
-    quads = [f for f in faces if len(set(f)) == 4]
-    mesh.add(verts, quads, tint)
+    faces += [[a, a + 8, a + 16, a + 24] for a in range(8)]  # the corners: triangles with an extra point on one side
+    mesh.add(np.concatenate([verts, (verts[:8] + verts[16:]) / 2]), faces, tint)
 
 
 def ashlar(mesh, start, u, width, height, course=1.08, colour=LIMESTONE, joint=.012, boss=.022, seed=None):
@@ -403,6 +409,65 @@ def turned(target, part, angle, at):
     target.faces.append(np.concatenate(part.faces) + target.count)
     target.tints.append(np.concatenate(part.tints))
     target.count += len(verts)
+
+
+def slabs(rects, res, mesh, level=None):
+    """Large worn paving stones, no two alike; level(x, y) is the height of the street."""
+    s = np.linspace(-1, 1, res)
+    s = np.sign(s) * np.abs(s) ** .45
+    gu, gv = np.meshgrid(s, s)
+    index = np.arange(res * res).reshape(res, res)
+    quads = np.stack([index[:-1, :-1], index[:-1, 1:], index[1:, 1:], index[1:, :-1]], -1).reshape(-1, 4)
+    for x0, x1, y0, y1 in rects:
+        gap = rng.uniform(.008, .022, 4)
+        x0, x1, y0, y1 = x0 + gap[0], x1 - gap[1], y0 + gap[2], y1 - gap[3]
+        hx, hy = (x1 - x0) / 2, (y1 - y0) / 2
+        x, y = (x0 + x1) / 2 + gu * hx, (y0 + y1) / 2 + gv * hy
+        edge = np.minimum((1 - np.abs(gu)) * hx, (1 - np.abs(gv)) * hy)
+        corner = np.hypot((1 - np.abs(gu)) * hx, (1 - np.abs(gv)) * hy)
+        chip = np.clip(city.noise(x, y, .16, 51) - .5, 0, 1) * np.exp(-edge / .05) * .035
+        z = -.050 * np.exp(-edge / rng.uniform(.012, .022)) - .022 * np.exp(-corner / .06) - chip
+        z += rng.normal(0, .006) + gu * rng.normal(0, .004) + gv * rng.normal(0, .004)
+        z += .006 * city.noise(x, y, .8, 52) + .0025 * city.noise(x, y, .22, 53) - .012 * np.exp(-((gu ** 2 + gv ** 2) / .7)) * rng.random()
+        if level:
+            z += level(x, y)
+        wobble = .012 * np.exp(-edge / .08)
+        x, y = x + wobble * city.noise(y, x, .35, 54), y + wobble * city.noise(x, y, .35, 55)
+        tone = LIMESTONE * np.array([.93, .94, .97]) * rng.normal(.97, .085) * (1 + rng.normal(0, .025, 3))
+        mesh.add(np.stack([x, y, z], -1), quads, tone)
+
+
+def palm(x, y, z, tall, wood, leaf):
+    trunk, leaves = Mesh(), Mesh()
+    t = np.linspace(0, 1, 70)
+    lean = rng.normal(0, .05, 2) * tall
+    spine = np.c_[x + lean[0] * t ** 2, y + lean[1] * t ** 2, z + t * tall]
+    tube(trunk, spine, .21 * (1 - .18 * t) + .025 * (np.arange(70) % 2), 14)
+    trunk.build(f"palm-trunk-{x:.0f}-{y:.0f}", wood)
+    crown = spine[-1]
+    for k in range(70):
+        a, rise = k * 2.39996, 1.25 - 2.0 * (k / 70) ** .8
+        s = np.linspace(0, 1, 46)
+        length = rng.uniform(2.9, 3.8)
+        droop = rise - s * rng.uniform(1.0, 1.5)
+        run = np.cumsum(np.cos(droop)) / 46 * length
+        path = np.c_[crown[0] + math.cos(a) * run, crown[1] + math.sin(a) * run, crown[2] + np.cumsum(np.sin(droop)) / 46 * length]
+        tube(leaves, path[::5], np.linspace(.022, .005, len(path[::5])), 5)
+        d = np.gradient(path, axis=0)
+        d /= np.linalg.norm(d, axis=1)[:, None]
+        across = np.cross(d, [0, 0, 1.])
+        across /= np.linalg.norm(across, axis=1)[:, None]
+        up = np.cross(across, d)
+        for side in (-1, 1):
+            for shift in (0, .5):
+                root = path[4:-1] + (path[5:] - path[4:-1]) * shift
+                m = len(root)
+                size = (.42 * np.sin(np.linspace(.35, 2.9, m)) + .07)[:, None] * rng.uniform(.85, 1.1, (m, 1))
+                way = across[4:-1] * side * .82 + d[4:-1] * .55 + up[4:-1] * .28 + rng.normal(0, .07, (m, 3))
+                wide = d[4:-1] * .014
+                quad = np.stack([root - wide, root + wide, root + way * size + [0, 0, -.03] + wide * .1, root + way * size + [0, 0, -.03] - wide * .1], 1)
+                leaves.add(quad, np.arange(m * 4).reshape(-1, 4))
+    leaves.build(f"palm-leaves-{x:.0f}-{y:.0f}", leaf)
 
 
 def herod_towers(wall, trim):

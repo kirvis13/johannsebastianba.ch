@@ -86,7 +86,8 @@ scripts/
 ├── render-gethsemane.py     # One-off: scene image of Gethsemane by night (stop 3), scanned rocks and ground, reuses the model of render-map.py
 ├── render-golgotha.py       # One-off: scene image of Golgotha in darkness (stop 11), dressed with scanned rocks and plants
 ├── render-praetorium.py     # One-off: scene image of the square before Herod's palace (stops 8 and 9), Herodian masonry
-├── scene_kit.py             # Shared by the three scene scripts: Poly Haven scans (CC0), masonry, photographed sky
+├── render-street.py         # Trial, not on the site: 360 degree view in an assumed street between Pilate and Golgotha (equirectangular)
+├── scene_kit.py             # Shared by the scene scripts: Poly Haven scans (CC0), masonry, photographed sky
 └── compare-translations.js  # One-off EN-lyrics comparison against scripts/fb-reference.txt
 
 public/

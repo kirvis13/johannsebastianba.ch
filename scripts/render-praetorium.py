@@ -25,8 +25,8 @@ from scipy.ndimage import gaussian_filter
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 city = importlib.import_module("render-map")
 kit = importlib.import_module("scene_kit")
-from scene_kit import (LIMESTONE, WHITE, Mesh, ashlar, box, column, lathe, leafy, masonry, merlons,  # noqa: E402
-                       moulding, nodes_of, rng, shift_down, tube, worn)
+from scene_kit import (LIMESTONE, WHITE, Mesh, ashlar, box, cloth, column, lathe, leafy, masonry, merlons,  # noqa: E402
+                       moulding, palm, rng, shift_down, slabs, tube, worn)
 
 DRAFT = "--draft" in sys.argv
 SIZE, SAMPLES = ((960, 540), 24) if DRAFT else ((1920, 1080), 96)
@@ -64,13 +64,6 @@ bronze = worn("set-bronze", (.52, .33, .13), rough=(.22, .42), bump=.15, dirt=.3
 tiles = worn("set-tiles", (.46, .20, .11), bump=.8)
 
 
-def cloth(name, colour):
-    mat, n, link, shader = nodes_of(name)
-    shader.inputs["Base Color"].default_value, shader.inputs["Roughness"].default_value = (*colour, 1), .9
-    shader.inputs["Sheen Weight"].default_value = .3
-    return mat
-
-
 linen, scarlet = cloth("set-linen", (.80, .76, .67)), cloth("set-scarlet", (.27, .022, .024))
 
 
@@ -79,29 +72,6 @@ palm_leaf, cypress_leaf = leafy("set-palm", (.10, .13, .045), (.20, .24, .05)), 
 
 # --- Paving: large worn slabs, no two alike -----------------------------------------------------
 EYE = np.array([16.6, -4.8, 1.95])
-
-
-def slabs(rects, res, mesh):
-    s = np.linspace(-1, 1, res)
-    s = np.sign(s) * np.abs(s) ** .45
-    gu, gv = np.meshgrid(s, s)
-    index = np.arange(res * res).reshape(res, res)
-    quads = np.stack([index[:-1, :-1], index[:-1, 1:], index[1:, 1:], index[1:, :-1]], -1).reshape(-1, 4)
-    for x0, x1, y0, y1 in rects:
-        gap = rng.uniform(.008, .022, 4)
-        x0, x1, y0, y1 = x0 + gap[0], x1 - gap[1], y0 + gap[2], y1 - gap[3]
-        hx, hy = (x1 - x0) / 2, (y1 - y0) / 2
-        x, y = (x0 + x1) / 2 + gu * hx, (y0 + y1) / 2 + gv * hy
-        edge = np.minimum((1 - np.abs(gu)) * hx, (1 - np.abs(gv)) * hy)
-        corner = np.hypot((1 - np.abs(gu)) * hx, (1 - np.abs(gv)) * hy)
-        chip = np.clip(city.noise(x, y, .16, 51) - .5, 0, 1) * np.exp(-edge / .05) * .035
-        z = -.050 * np.exp(-edge / rng.uniform(.012, .022)) - .022 * np.exp(-corner / .06) - chip
-        z += rng.normal(0, .006) + gu * rng.normal(0, .004) + gv * rng.normal(0, .004)
-        z += .006 * city.noise(x, y, .8, 52) + .0025 * city.noise(x, y, .22, 53) - .012 * np.exp(-((gu ** 2 + gv ** 2) / .7)) * rng.random()
-        wobble = .012 * np.exp(-edge / .08)
-        x, y = x + wobble * city.noise(y, x, .35, 54), y + wobble * city.noise(x, y, .35, 55)
-        tone = LIMESTONE * np.array([.93, .94, .97]) * rng.normal(.97, .085) * (1 + rng.normal(0, .025, 3))
-        mesh.add(np.stack([x, y, z], -1), quads, tone)
 
 
 rects, x = [], .0
@@ -264,39 +234,6 @@ trim_object = trim.build("trim", stone)
 
 
 # --- Date palms and cypresses ---------------------------------------------------------------------
-def palm(x, y, z, tall):
-    trunk, leaves = Mesh(), Mesh()
-    t = np.linspace(0, 1, 70)
-    lean = rng.normal(0, .05, 2) * tall
-    spine = np.c_[x + lean[0] * t ** 2, y + lean[1] * t ** 2, z + t * tall]
-    tube(trunk, spine, .21 * (1 - .18 * t) + .025 * (np.arange(70) % 2), 14)
-    trunk.build(f"palm-trunk-{x:.0f}-{y:.0f}", wood)
-    crown = spine[-1]
-    for k in range(70):
-        a, rise = k * 2.39996, 1.25 - 2.0 * (k / 70) ** .8
-        s = np.linspace(0, 1, 46)
-        length = rng.uniform(2.9, 3.8)
-        droop = rise - s * rng.uniform(1.0, 1.5)
-        run = np.cumsum(np.cos(droop)) / 46 * length
-        path = np.c_[crown[0] + math.cos(a) * run, crown[1] + math.sin(a) * run, crown[2] + np.cumsum(np.sin(droop)) / 46 * length]
-        tube(leaves, path[::5], np.linspace(.022, .005, len(path[::5])), 5)
-        d = np.gradient(path, axis=0)
-        d /= np.linalg.norm(d, axis=1)[:, None]
-        across = np.cross(d, [0, 0, 1.])
-        across /= np.linalg.norm(across, axis=1)[:, None]
-        up = np.cross(across, d)
-        for side in (-1, 1):
-            for shift in (0, .5):
-                root = path[4:-1] + (path[5:] - path[4:-1]) * shift
-                m = len(root)
-                size = (.42 * np.sin(np.linspace(.35, 2.9, m)) + .07)[:, None] * rng.uniform(.85, 1.1, (m, 1))
-                way = across[4:-1] * side * .82 + d[4:-1] * .55 + up[4:-1] * .28 + rng.normal(0, .07, (m, 3))
-                wide = d[4:-1] * .014
-                quad = np.stack([root - wide, root + wide, root + way * size + [0, 0, -.03] + wide * .1, root + way * size + [0, 0, -.03] - wide * .1], 1)
-                leaves.add(quad, np.arange(m * 4).reshape(-1, 4))
-    leaves.build(f"palm-leaves-{x:.0f}-{y:.0f}", palm_leaf)
-
-
 def cypress(x, y, z, tall):
     n = 16000 if DRAFT else 45000
     h, a = rng.beta(1.3, 1.6, n), rng.uniform(0, 2 * math.pi, n)
@@ -311,7 +248,7 @@ def cypress(x, y, z, tall):
 
 
 for x, y, tall in ((-8, 14.5, 14.5), (-10.5, 19.5, 17), (-12, -4, 7), (-13, 47, 15), (21.5, 0, 14)):  # the last one only throws its shadow
-    palm(x, y, 0, tall)
+    palm(x, y, 0, tall, wood, palm_leaf)
 for x, y, tall in ((-7, 37, 15), (-7, 40.5, 13.5), (-7, 60, 14), (-7, 64, 13)):
     cypress(x, y, 0, tall)
 

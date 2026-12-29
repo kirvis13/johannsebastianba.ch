@@ -1,0 +1,542 @@
+"""Renders a 360 degree view in a street of the Upper City, halfway between Pilate and Golgotha (Matthew 27:31-32).
+
+Trial, not shown on the site. The street is an assumption: no street has been excavated here. Its line and width
+come from cityPlan.json, its slope from the survey of 1865, the plots and heights of the houses from render-map.py.
+Doors, windows, plaster, shops and everything on the street are an artist's impression, after finds elsewhere in
+Jerusalem: the low steps follow the excavated stepped street, the stone jars the houses of the Upper City. The
+shops are shut and there are no figures. Late morning at the start of April.
+
+Scanned surfaces, plants and the photographed sky come from Poly Haven (polyhaven.com, CC0) and are downloaded once.
+
+Usage: pip install bpy rasterio scipy pillow shapely
+       python3 scripts/render-street.py OUTPUT.jpg [--draft]
+"""
+import importlib
+import math
+import sys
+import time
+from pathlib import Path
+
+import bpy
+import numpy as np
+from PIL import Image
+from scipy.ndimage import gaussian_filter1d
+from shapely.geometry import LineString, Point, Polygon
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+city = importlib.import_module("render-map")
+kit = importlib.import_module("scene_kit")
+from scene_kit import (WHITE, Mesh, box, cloth, lathe, leafy, masonry, merlons, moulding, palm,  # noqa: E402
+                       rng, scans, scatter, slabs, tube, turned, worn)
+
+began = time.process_time()
+DRAFT = "--draft" in sys.argv
+OUT = Path(next(a for a in sys.argv[1:] if not a.startswith("-")))
+WIDTH, SAMPLES = (2048, 12) if DRAFT else (6144, 72)
+scene = city.scene
+# Local axes in metres: x runs down the street to the east, y = 0 in the middle, z = 0 near the eye point
+ORIGIN = np.array([3322., city.NODE["u7"][1], 168.])
+kit.origin[:] = ORIGIN
+LIMESTONE = np.array([.60, .515, .385])  # paler than the palace: small houses, bleached by the sun
+HALF = 4.4  # from the middle of the street to the houses
+WEST, EAST = -38., 47.  # corners with the streets towards Pilate and towards the gate
+
+for old in [o for o in bpy.data.objects if o.name.startswith("set-")]:
+    bpy.data.objects.remove(old, do_unlink=True)
+bpy.data.orphans_purge(do_recursive=True)
+
+
+# --- Take the plain blocks of the map model away ------------------------------------------------
+def boxes_of(collected):
+    corners = np.array(collected.v)  # 16 vertices per block, in this order in the mesh
+    return corners - ORIGIN
+
+
+def drop(name, which):
+    mesh = bpy.data.objects[name].data
+    co = np.empty(len(mesh.vertices) * 3)
+    mesh.vertices.foreach_get("co", co)
+    co = co.reshape(-1, 16, 3)
+    co[which, :, 2] -= 500
+    mesh.vertices.foreach_set("co", co.ravel())
+    mesh.update()
+
+
+plots, blocks = boxes_of(city.houses), boxes_of(city.m)
+centre = plots[:, :4, :2].mean(1)
+rebuilt = np.flatnonzero((np.abs(centre[:, 0]) < 68) & (centre[:, 1] > -40) & (centre[:, 1] < 30))
+centre = blocks[:, :4, :2].mean(1)
+near_street = (np.abs(centre[:, 0]) < 64) & (centre[:, 1] > -61) & (centre[:, 1] < 34.5)
+town_wall = (centre[:, 0] > -78) & (centre[:, 0] < 42) & (np.abs(centre[:, 1] - 38.8) < 1.5)
+herod = (centre[:, 0] > -160) & (centre[:, 0] < -76) & (centre[:, 1] > 5) & (centre[:, 1] < 36) & (blocks[:, :, 2].max(1) > 22)
+if "street" not in scene:
+    drop("houses", rebuilt)
+    drop("monuments", np.flatnonzero(near_street | town_wall | herod))
+    kit.shift_down("terrain", -70, 66, -66, 36, 4)
+    scene["street"] = True
+
+
+# --- Heights ------------------------------------------------------------------------------------
+def ground(x, y):
+    x, y = np.asarray(x, float), np.asarray(y, float)
+    return city.height(x.ravel() + ORIGIN[0], y.ravel() + ORIGIN[1]).reshape(x.shape) + .55 - ORIGIN[2]
+
+
+line_x = np.arange(WEST - 12, EAST + 12, .5)
+line_z = gaussian_filter1d(ground(line_x, 0 * line_x), 8)
+
+
+def slope(x):
+    return np.interp(x, line_x, line_z)
+
+
+treads, x = [], WEST
+while x < EAST:  # long and short treads in turn, as in the excavated stepped street
+    end = min(x + (2.35 if len(treads) % 2 == 0 else 1.2) * rng.uniform(.95, 1.05), EAST)
+    treads.append((x, end, float(slope((x + end) / 2))))
+    x = end
+tread_x, tread_z = np.array([t[0] for t in treads]), np.array([t[2] for t in treads])
+
+
+def level(x, y):
+    """Top of the paving."""
+    x, y = np.asarray(x, float), np.asarray(y, float)
+    step = tread_z[np.clip(np.searchsorted(tread_x, x.mean()) - 1, 0, len(treads) - 1)]
+    return np.full(x.shape, step) if WEST < x.mean() < EAST and abs(y.mean()) < HALF else ground(x, y)
+
+
+EYE = np.array([0, -.35, float(level(np.array([0.]), np.array([0.]))[0]) + 1.65])
+
+# --- Materials ----------------------------------------------------------------------------------
+ROCK = (("worn_rock_natural_01", 1.3, .9, .03), ("concrete_wall_003", 3.4, .35, .01))
+stone = worn("set-stone", bump=1.1, streaks=.4, grain=.7, dirt=.75, scanned=ROCK)
+plaster = worn("set-plaster", bump=.8, streaks=.5, grain=.55, dirt=.5, per_block=False,
+               scanned=(("concrete_wall_003", 2.6, .42, .012), ("dry_ground_rocks", 3.1, .12, .004)))
+paving = worn("set-paving", rough=(.42, .85), dirt=.75, streaks=0, bump=.7, grain=.6,
+              scanned=(("sandstone_cracks", 2.0, .85, .035), ("concrete_wall_003", 5.0, .30, .006)))
+soil = worn("set-soil", (.33, .25, .16), dirt=0, streaks=0, bump=2)
+wood = worn("set-wood", (.19, .12, .07), rough=(.55, .85), streaks=.4, bump=.5, dirt=.4, scanned=(("wood_planks_dirt", 1.7, 1, .02),))
+grey_wood = worn("set-grey-wood", (.27, .21, .15), rough=(.6, .9), streaks=.4, bump=.5, dirt=.4, scanned=(("wood_planks_dirt", 1.4, 1, .02),))
+iron = worn("set-iron", (.07, .055, .045), rough=(.45, .7), bump=.4, streaks=0, dirt=0, metallic=.6)
+clay = worn("set-clay", bump=.35, streaks=.2, dirt=.35)
+dark = worn("set-dark", (.012, .010, .008), dirt=0, streaks=0)
+linen, madder = cloth("set-linen", (.60, .53, .41)), cloth("set-madder", (.30, .085, .055))
+leaves = leafy("set-leaf", (.09, .115, .035), (.18, .22, .05))
+distant = worn("set-distant", bump=2.2, streaks=.3, grain=1, dirt=0, scanned=(("concrete_wall_003", 4.5, .8, .03),))
+for name in ("houses", "monuments"):  # the rest of the city keeps its shape and gets weathered walls
+    bpy.data.objects[name].data.materials[0] = distant
+
+parts = {name: Mesh() for name in ("stone", "plaster", "wood", "grey_wood", "iron", "clay", "dark", "linen", "madder", "paving", "soil")}
+
+# --- Paving -------------------------------------------------------------------------------------
+rects = []
+for x0, x1, z in treads:
+    columns = [(x0, x1)] if x1 - x0 < 1.6 else [(x0, x0 + (x1 - x0) * (cut := rng.uniform(.42, .58))), (x0 + (x1 - x0) * cut, x1)]
+    for a, b in columns:
+        y = -3.72 - rng.uniform(0, .6)
+        while y < 3.72:
+            long = rng.uniform(.75, 1.75)
+            end = min(y + long, 3.72) if 3.72 - y - long > .45 else 3.72
+            rects.append((a, b, max(y, -3.72), end))
+            y = end
+    y = -HALF
+    while y < HALF:  # the riser: a row of blocks under the front edge, seen from below
+        wide = rng.uniform(.7, 1.5)
+        box(parts["stone"], x1 - .35, x1 - .012 + rng.normal(0, .004), y + .004, min(y + wide, HALF) - .004, z - .8, z - .028, LIMESTONE * rng.normal(.92, .06), .03)
+        y += wide
+    box(parts["soil"], x0, x1 - .1, -HALF - .5, HALF + .5, z - 1, z - .042)
+rects = np.array(rects)
+far = np.hypot(rects[:, :2].mean(1) - EYE[0], rects[:, 2:].mean(1) - EYE[1])
+slabs(rects[far < 7], 22 if DRAFT else 46, parts["paving"], level)
+slabs(rects[(far >= 7) & (far < 18)], 16, parts["paving"], level)
+slabs(rects[far >= 18], 8, parts["paving"], level)
+corners = []
+for bx0, bx1, by0, by1 in ((-66, WEST, -62, 12), (WEST, -26, -62, -HALF), (EAST, 64, -8, 36), (30, EAST, HALF, 36)):
+    x = bx0
+    while x < bx1:
+        wide, y = min(rng.uniform(.9, 1.6), bx1 - x), by0
+        while y < by1:
+            long = rng.uniform(1, 2.2)
+            corners.append((x, x + wide, y, min(y + long, by1)))
+            y += long
+        x += wide
+slabs(np.array(corners), 6, parts["paving"], lambda x, y: ground(x, y))
+
+gu, gv = np.meshgrid(np.arange(-70, 66.1, 2), np.arange(-66, 36.1, 2))  # earth under everything
+index = np.arange(gu.size).reshape(gu.shape)
+earth = ground(gu, gv) - .06
+earth[(gu > WEST - 2) & (gu < EAST + 2) & (np.abs(gv) < HALF + 1)] -= .9
+parts["soil"].add(np.stack([gu, gv, earth], -1), np.stack([index[:-1, :-1], index[:-1, 1:], index[1:, 1:], index[1:, :-1]], -1).reshape(-1, 4))
+
+for side in (-1, 1):  # a raised edge along the houses
+    x = WEST
+    while x < EAST:
+        long = min(rng.uniform(.9, 1.9), EAST - x)
+        z = float(slope(x + long / 2)) + .15
+        edge = sorted((side * 3.74, side * (HALF + .2)))
+        box(parts["stone"], x + .006, x + long - .006, *edge, z - .9, z + rng.normal(0, .008), LIMESTONE * rng.normal(1, .07), .035)
+        x += long
+
+
+# --- Houses -------------------------------------------------------------------------------------
+# A front is built along +x, facing -y, and then turned into place.
+def coursed(mesh, width, z0, z1, holes, course, colour, bed=0.):
+    """Wall of roughly dressed stones that leaves the openings free."""
+    marks = sorted({z0, z1, *(h for hole in holes for h in hole[2:] if z0 < h < z1)})
+    for low, high in zip(marks, marks[1:]):
+        rows = max(1, round((high - low) / course))
+        rows_z = np.linspace(low, high, rows + 1)
+        rows_z[1:-1] += rng.normal(0, course * .07, rows - 1)
+        for a, b in zip(rows_z, rows_z[1:]):
+            free, start = [], 0.
+            for x0, x1, _, _ in sorted(h for h in holes if h[2] < b - .01 and h[3] > a + .01):
+                free.append((start, x0))
+                start = x1
+            for begin, end in [*free, (start, width)]:
+                if end - begin < .02:
+                    continue
+                n = max(1, round((end - begin) / (course * rng.uniform(1.3, 1.9))))
+                cuts = np.linspace(begin, end, n + 1)
+                cuts[1:-1] += rng.normal(0, course * .22, n - 1)
+                for c, d in zip(cuts, cuts[1:]):
+                    half = np.array([d - c, b - a]) / 2
+                    if half.min() < .01:
+                        continue
+                    signs = np.array([[-1, -1], [1, -1], [1, 1], [-1, 1]])
+                    out, shake = rng.normal(0, .008) - bed, rng.normal(0, .010, (4, 2))
+                    rings = [(0, .07), (.004, .012), (.016, -.004), (min(.06, half.min() * .5), -.016 * rng.uniform(.4, 1.6))]
+                    verts = [[(c + d) / 2 + signs[k, 0] * (half[0] - inset) + shake[k, 0], y - out, (a + b) / 2 + signs[k, 1] * (half[1] - inset) + shake[k, 1]]
+                             for inset, y in rings for k in range(4)]
+                    faces = [[4 * r + k, 4 * r + (k + 1) % 4, 4 * r + 4 + (k + 1) % 4, 4 * r + 4 + k] for r in range(3) for k in range(4)]
+                    mesh.add(verts, faces + [[12, 13, 14, 15]], colour * rng.normal(1, .10) * (1 + rng.normal(0, .03, 3)))
+
+
+def lines(a, b, marks, cell):
+    """Grid lines from a to b that run exactly along the openings."""
+    v = np.linspace(a, b, max(2, round((b - a) / cell)))
+    return np.unique(np.concatenate([[p for p in v if all(abs(p - m) > cell * .3 for m in marks) or p in (a, b)], [m for m in marks if a < m < b]]))
+
+
+def panel(width, z0, z1, holes, cell):
+    xs, zs = lines(0, width, [v for h in holes for v in h[:2]], cell), lines(z0, z1, [v for h in holes for v in h[2:]], cell)
+    u, v = np.meshgrid(xs, zs)
+    index = np.arange(u.size).reshape(u.shape)
+    quads = np.stack([index[:-1, :-1], index[:-1, 1:], index[1:, 1:], index[1:, :-1]], -1)
+    mu, mv = (u[:-1, :-1] + u[1:, 1:]) / 2, (v[:-1, :-1] + v[1:, 1:]) / 2
+    keep = np.ones(mu.shape, bool)
+    for a, b, c, d in holes:
+        keep &= ~((mu > a) & (mu < b) & (mv > c) & (mv < d))
+    return u, v, mu, mv, quads, keep
+
+
+def coat(mesh, width, z0, z1, holes, cell, colour, loss, seed, foot):
+    """Hand-smoothed plaster that has come off in places, most of all near the ground."""
+    u, v, mu, mv, quads, keep = panel(width, z0, z1, holes, cell)
+    s = seed * 37.
+    field = city.noise(u + s, v, 1.9, 81) + .55 * city.noise(u + s, v, .5, 82) + .22 * city.noise(u + s, v, .16, 83)
+    field += loss - .9 * np.exp(-np.clip(v - np.interp(u, np.arange(len(foot)) * .5, foot), 0, None) / .55)  # above zero: plaster still there
+    lumps = .012 * city.noise(u + s, v, .9, 84) + .005 * city.noise(u + s, v, .22, 85)
+    y = -(.040 + lumps) * np.clip(field / .10, -1, 1) - .012
+    tone = colour * (1 + .07 * np.clip(city.noise(mu + s, mv, 2.4, 86), -1.5, 1.5))[..., None]
+    mesh.add(np.stack([u, y, v], -1), quads[keep], tone[keep])
+
+
+def frame(mesh, a, b, c, d, wide, out, tint):
+    """Dressed stones around an opening."""
+    for x0, x1 in ((a - wide, a + .01), (b - .01, b + wide)):
+        cuts = np.linspace(c, d, max(2, round((d - c) / .75) + 1))
+        for low, high in zip(cuts, cuts[1:]):
+            box(mesh, x0 - rng.uniform(0, .05), x1 + rng.uniform(0, .02), -out, .34, low + .003, high - .003, tint * rng.normal(1, .05), .018)
+    box(mesh, a - wide - .10, b + wide + .10, -out - .012, .34, d, d + wide * 1.35, tint * rng.normal(1.02, .04), .022)
+
+
+def planks(mesh, a, b, c, d, y, wide=.19):
+    n = max(1, round((b - a) / wide))
+    cuts = np.linspace(a, b, n + 1)
+    for p, q in zip(cuts, cuts[1:]):
+        box(mesh, p + .004, q - .004, y + rng.normal(0, .003), y + .05, c + rng.uniform(0, .012), d - .005, bevel=.008)
+
+
+def door(p, a, b, c, d, old):
+    frame(p["stone"], a, b, c, d, .22, .055, WHITE * .95)
+    box(p["stone"], a - .30, b + .30, -.34, .34, c - .5, c, WHITE * .92, .03)
+    leaf = p["grey_wood" if old else "wood"]
+    planks(leaf, a, b, c + .015, d, .17)
+    for h in (c + .32, (c + d) / 2, d - .38):
+        box(leaf, a + .02, b - .02, .125, .175, h, h + .13, bevel=.01)
+        for x in np.arange(a + .10, b - .05, .17):
+            lathe(p["iron"], (x, .125, h + .065), [(0, -.022), (.020, -.018), (.020, .018), (0, .022)], 8)
+    t = np.linspace(0, 2 * math.pi, 20)
+    tube(p["iron"], np.c_[b - .22 + .055 * np.cos(t), np.full(20, .115), c + 1.12 + .055 * np.sin(t)], .009, 6)
+    box(p["dark"], a, b, .30, .34, c, d)
+
+
+def window(p, a, b, c, d, kind):
+    frame(p["stone"], a, b, c, d, .13, .03, WHITE * .93)
+    box(p["stone"], a - .16, b + .16, -.075, .34, c - .11, c, WHITE * .95, .018)
+    box(p["dark"], a, b, .29, .34, c, d)
+    if kind == "bars":
+        for x in np.arange(a + .10, b - .03, .125):
+            tube(p["iron"], [(x, .10, c), (x, .10, (c + d) / 2), (x, .10, d)], .011, 6)
+        tube(p["iron"], [(a, .10, (c + d) / 2), ((a + b) / 2, .10, (c + d) / 2), (b, .10, (c + d) / 2)], .010, 6)
+    elif kind == "lattice":
+        for k in np.arange(-(d - c), b - a, .13):
+            for flip in (False, True):
+                lo, hi = max(k, 0), min(k + d - c, b - a)
+                if hi - lo > .05:
+                    x = np.array([lo, (lo + hi) / 2, hi])
+                    tube(p["grey_wood"], np.c_[b - x if flip else a + x, np.full(3, .10 + .02 * flip), c + x - k], .012, 5)
+    else:
+        middle = (a + b) / 2
+        planks(p["wood"], a + .01, middle - .004, c + .01, d - .01, .11, .15)
+        planks(p["wood"], middle + .004, b - .01, c + .01, d - .01, .11, .15)
+        for h in (c + .14, d - .22):
+            box(p["wood"], a + .03, middle - .02, .075, .115, h, h + .08, bevel=.008)
+            box(p["wood"], middle + .02, b - .03, .075, .115, h, h + .08, bevel=.008)
+
+
+def shop(p, a, b, c, d, stuff):
+    """A shop, shut with boards behind a stone counter, under an awning."""
+    frame(p["stone"], a, b, c, d, .26, .06, WHITE * .95)
+    planks(p["grey_wood"], a, b, c + .02, d, .20, .27)
+    box(p["grey_wood"], a + .02, b - .02, .12, .20, c + 1.35, c + 1.49, bevel=.012)
+    box(p["dark"], a, b, .30, .34, c, d)
+    door_side = b - .95
+    box(p["stone"], a - .02, door_side, -.42, .18, c - .4, c + .82, LIMESTONE * 1.02, .03)
+    box(p["stone"], a - .10, door_side + .06, -.50, .18, c + .82, c + .93, WHITE * .98, .025)
+    reach, high, low = 1.75, d + .62, d + .02
+    u, v = np.meshgrid(np.linspace(0, 1, 60), np.linspace(0, 1, 34))
+    index = np.arange(u.size).reshape(u.shape)
+    quads = np.stack([index[:-1, :-1], index[:-1, 1:], index[1:, 1:], index[1:, :-1]], -1).reshape(-1, 4)
+    sag = .13 * np.sin(math.pi * u) * np.sin(math.pi * np.clip(v, 0, .97)) + .018 * np.sin(u * 21) * v
+    p[stuff].add(np.stack([a - .45 + u * (b - a + .9), -.05 - v * reach, high + (low - high) * v - sag], -1), quads)
+    hem = np.stack([a - .45 + u * (b - a + .9), -.05 - reach - .02 * np.sin(u * 40) * v, low - .018 * np.sin(u * 21) - v * (.20 + .03 * np.sin(u * 9))], -1)
+    p[stuff].add(hem, quads)
+    for x in (a - .45, b + .45):
+        tube(p["grey_wood"], [(x, -.02, high), (x, -reach / 2, (high + low) / 2), (x, -reach - .1, low - .01)], .028, 8)
+        tube(p["grey_wood"], [(x, 0, low - .75), (x, -reach / 2, low - .38), (x, -reach - .03, low - .03)], .024, 8)
+    tube(p["grey_wood"], [(a - .55, -reach - .03, low), ((a + b) / 2, -reach - .03, low - .02), (b + .55, -reach - .03, low)], .030, 8)
+
+
+streets = [LineString([(WEST, 0), (EAST, 0)]), LineString([(WEST, 0), (-57, -50)]), LineString([(EAST, 0), (EAST, 34)]), LineString([(EAST, 0), (70, 2)])]
+shapes = {i: Polygon(plots[i, :4, :2]) for i in rebuilt}
+SHOPS = {368: (1.6, 4.4, "linen"), 447: (8.2, 10.9, "madder")}  # plot: from, to, along the front
+UPPER = {i for i in rebuilt if i - 1 in shapes and plots[i, :, 2].min() > plots[i - 1, :, 2].max() - 1}
+
+
+def floor_at(x, y):
+    """Street or yard level next to a house."""
+    return float(slope(x)) + .15 if WEST < x < EAST and abs(y) < HALF + .4 else float(ground(np.array([x]), np.array([y]))[0])
+
+
+for i in rebuilt:
+    quad, top = plots[i, :4, :2], plots[i, :, 2].max()
+    colour = [np.array([.64, .555, .43]), np.array([.70, .625, .50]), np.array([.60, .49, .35])][rng.integers(3)] * rng.normal(1, .05)
+    loss, dressed = rng.choice([.25, .65, 1.]), rng.random() < .15  # share of the plaster still there; or stone only
+    course = rng.uniform(.25, .30) if dressed else rng.uniform(.17, .25)
+    if i in UPPER:
+        bottom = plots[i - 1, :, 2].max()
+    for k in range(4):
+        a, b = quad[k], quad[(k + 1) % 4]
+        width = np.linalg.norm(b - a)
+        u = (b - a) / width
+        out = np.array([u[1], -u[0]])
+        middle = (a + b) / 2
+        gap = Point(middle + out * .8)
+        covered = any(j not in (i, i - 1, i + 1) and shapes[j].contains(gap) for j in rebuilt)
+        angle, at = math.atan2(u[1], u[0]), np.array([*a, 0.])
+        low = bottom if i in UPPER else min(floor_at(*a), floor_at(*b)) - .4
+        reach = np.hypot(*(middle - EYE[:2]))
+        faces_eye = (EYE[:2] - middle) @ out > 0
+        p = {name: Mesh() for name in parts}
+        if covered or not faces_eye or reach > 75:
+            p["plaster"].add([(0, 0, low - 2), (width, 0, low - 2), (width, 0, top - .02), (0, 0, top - .02)], [[0, 1, 2, 3]], colour * .9)
+        else:
+            on_street = min(s.distance(Point(middle)) for s in streets) < 6.5
+            storeys = 1 if i in UPPER else max(1, round((top - .7 - low - .4) / 2.9))
+            holes, jobs = [], []
+
+            def level_at(x):
+                return low if i in UPPER else floor_at(*(a + u * x + out * .1))
+
+            if on_street and i not in UPPER:
+                if i in SHOPS:
+                    x0, x1, stuff = SHOPS[i]
+                    c = max(level_at(x0), level_at(x1)) + .06
+                    jobs.append((shop, (x0, x1, c, c + 2.35), stuff))
+                w = rng.uniform(1.05, 1.3)
+                x0 = rng.uniform(1.0, width - 2.4)
+                if i in SHOPS:
+                    x0 = width - w - 1.0 if SHOPS[i][1] < width - 3.6 else 1.0
+                c = level_at(x0 + w / 2) + .16
+                jobs.append((door, (x0, x0 + w, c, c + rng.uniform(2.0, 2.2)), rng.random() < .5))
+            for storey in range(storeys):
+                if storey == 0 and i not in UPPER and not on_street:
+                    continue
+                x = rng.uniform(.9, 2.2)
+                while x < width - 1.4:
+                    if storey == 0 and i not in UPPER:  # small and high, out of reach of passers-by
+                        w, h, sill, kind = rng.uniform(.32, .5), rng.uniform(.4, .6), 2.05, "bars"
+                    else:
+                        w, h, sill, kind = rng.uniform(.55, .85), rng.uniform(.8, 1.15), 1.0, rng.choice(["shut", "lattice", "shut", "bars"])
+                    c = (low + sill if i in UPPER else level_at(width / 2) + storey * 2.9 + sill) + rng.uniform(-.05, .05)
+                    hole = (x, x + w, c, c + h)
+                    clear = all(hole[1] + .5 < o[1][0] or hole[0] - .5 > o[1][1] or hole[2] > o[1][3] + (1.1 if o[0] is shop else .55) or hole[3] < o[1][2] - .3 for o in jobs)
+                    if clear and c + h < top - 1.05:
+                        jobs.append((window, hole, kind))
+                    x += w + rng.uniform(1.5, 3.6)
+            holes = [job[1] for job in jobs]
+            foot = np.interp(np.arange(0, width + .5, .5), (0, width / 2, width), [level_at(x) for x in (0, width / 2, width)])
+            coursed(p["stone"], width, low, top - .02, holes, course if reach < 40 else course * 1.6, LIMESTONE * rng.normal(1, .04), .0)
+            u_, v_, _, _, quads, keep = panel(width, low, top - .03, holes, 2)  # mortar between the stones
+            p["stone"].add(np.stack([u_, 0 * u_ + .028, v_], -1), quads[keep], LIMESTONE * .72)
+            if not dressed:
+                cell = .12 if DRAFT else .035 if reach < 12 else .06 if reach < 25 else .12
+                coat(p["plaster"], width, low, top - .03, holes, cell, colour, loss, int(i) + 5 * k, foot)
+            for make, hole, extra in jobs:
+                make(p, *hole, extra)
+                x0, x1, c, d = hole[0], hole[1], hole[2] - .02, hole[3] + .02  # sides of the opening, clear of sill and lintel
+                p["stone"].add([(x0, -.01, c), (x0, .4, c), (x0, .4, d), (x0, -.01, d), (x1, -.01, c), (x1, .4, c), (x1, .4, d), (x1, -.01, d)],
+                               [[0, 1, 2, 3], [4, 7, 6, 5], [3, 2, 6, 7], [0, 4, 5, 1]], LIMESTONE * .9)
+            for x in np.arange(.8, width - .5, rng.uniform(2.6, 4)):  # rain spouts below the edge of the roof
+                if rng.random() < .5:
+                    tube(p["clay"], [(x, .1, top - .72), (x, -.12, top - .74), (x, -.34, top - .79)], .055, 10, (.50, .27, .16))
+            if rng.random() < .35 and i not in UPPER:  # ends of the roof beams
+                for x in np.arange(.5, width - .3, rng.uniform(.55, .75)):
+                    tube(p["grey_wood"], [(x, .1, top - 1.02), (x, -.08, top - 1.02), (x, -rng.uniform(.14, .26), top - 1.02)], rng.uniform(.055, .075), 9)
+        x = 0.  # top of the parapet, rounded by hand
+        while x < width:
+            long = min(rng.uniform(.8, 1.7), width - x)
+            if long > .1:
+                box(p["plaster"], x, x + long, -.075, .42, top - .10, top + rng.normal(.02, .012), colour * rng.normal(1.02, .03), .05)
+            x += long
+        p["plaster"].add([(0, .38, top - .75), (width, .38, top - .75), (width, .38, top), (0, .38, top)], [[0, 1, 2, 3]], colour * .95)
+        for name, part in p.items():
+            if part.count:
+                turned(parts[name], part, angle, at)
+    parts["plaster"].add(np.c_[quad, np.full(4, top - .7)], [[0, 1, 2, 3]], colour * np.array([.92, .88, .82]))
+print("houses rebuilt", len(rebuilt), f"{time.process_time() - began:.0f} s")
+
+# Narrow gaps between neighbours are walled up; open plots get a garden wall
+for x0, x1, side in ((-21.3, -20.9, 1), (-11.4, -11, 1), (0, .4, 1), (9.2, 9.6, 1), (21.4, 21.8, 1), (-18.2, -17.8, -1), (-3.6, -3.2, -1), (8, 8.4, -1), (19.5, 19.9, -1), (28.2, 28.6, -1)):
+    z = float(slope(x0))
+    p = {"stone": Mesh()}
+    coursed(p["stone"], x1 - x0 + .2, z - 1, z + 3.1, [], .2, LIMESTONE * .8)
+    turned(parts["stone"], p["stone"], math.pi if side > 0 else 0, np.array([x1 + .1 if side > 0 else x0 - .1, side * (HALF + .11), 0]))
+    box(parts["stone"], x0 - .1, x1 + .1, *sorted((side * (HALF + .16), side * (HALF + .6))), z - 1, z + 3, LIMESTONE * .6)
+GARDENS = (((WEST - 6, HALF), (-32.9, HALF), 2.7), ((31.3, HALF), (43.4, HALF), 2.5), ((43.4, HALF), (43.4, 33), 2.4))
+for a, b, rise in GARDENS:
+    a, b = np.array(a), np.array(b)
+    n = math.ceil(np.linalg.norm(b - a) / 3)
+    for k in range(n):  # the top follows the slope in steps
+        c, d = a + (b - a) * k / n, a + (b - a) * (k + 1) / n
+        w, u = np.linalg.norm(d - c), (b - a) / np.linalg.norm(b - a)
+        z = floor_at(*((c + d) / 2 + np.array([u[1], -u[0]]) * .3))
+        p = {name: Mesh() for name in parts}
+        coursed(p["stone"], w, z - .8, z + rise, [], .26, LIMESTONE * .95)
+        box(p["plaster"], 0, w, .05, .45, z - 1, z + rise - .03, LIMESTONE * .8)
+        box(p["stone"], -.03, w + .03, -.07, .5, z + rise - .02, z + rise + .10, LIMESTONE, .04)
+        for name, part in p.items():
+            if part.count:
+                turned(parts[name], part, math.atan2(u[1], u[0]), np.array([*c, 0.]))
+
+# --- On the street --------------------------------------------------------------------------------
+stone_jar = np.array([(.17, 0), (.20, .03), (.15, .08), (.13, .13), (.24, .24), (.31, .40), (.33, .56), (.31, .68), (.335, .70), (.335, .75), (.29, .75), (.27, .60), (0, .55)])
+clay_jar = np.array([(.03, 0), (.10, .04), (.19, .16), (.225, .32), (.21, .47), (.13, .58), (.075, .63), (.07, .70), (.095, .735), (.09, .75), (.06, .74), (.055, .66), (0, .6)])
+
+
+def stand(mesh, profile, x, side, k, tint, off=.32):
+    lathe(mesh, (x, side * (HALF - off), float(slope(x)) + .15), profile * k, 40, tint * rng.normal(1, .06))
+
+
+for x, side, k in ((-3.7, 1, 1.0), (-4.6, 1, .82), (13.2, -1, 1.05), (-22.5, 1, 1), (24.6, 1, .95)):
+    stand(parts["stone"], stone_jar, x, side, k, WHITE * .97)
+for x, side, k in ((6.35, 1, 1.0), (6.85, 1, .9), (6.6, 1, .72), (-9.5, -1, 1), (-10.05, -1, .85), (3.4, -1, 1), (17.6, 1, .95), (-15.2, 1, .9)):
+    stand(parts["clay"], clay_jar, x, side, k, np.array([.50, .285, .17]), rng.uniform(.27, .42))
+    for turn in (0, math.pi):  # two handles
+        t = np.linspace(0, math.pi, 10)
+        r = (.075 + .10 * np.sin(t)) * k
+        z = float(slope(x)) + .15 + (.50 + .17 * t / math.pi) * k
+        tube(parts["clay"], np.c_[x + math.cos(turn) * r, np.full(10, side * (HALF - .34)), z], .014 * k, 7, np.array([.50, .285, .17]))
+for x, side, long in ((-7.6, 1, 1.7), (11, -1, 1.5), (-25, -1, 1.8)):  # stone benches
+    z, y = float(slope(x)) + .15, side * (HALF - .30)
+    for end in (-1, 1):
+        box(parts["stone"], x + end * long * .36 - .14, x + end * long * .36 + .14, y - .17, y + .17, z - .2, z + .36, LIMESTONE, .02)
+    box(parts["stone"], x - long / 2, x + long / 2, y - .24, y + .24, z + .36, z + .48, WHITE * .95, .025)
+x, z = 5.6, float(slope(5.6)) + .15  # a ladder against the front opposite
+for shift in (0, .42):
+    tube(parts["grey_wood"], [(x + shift, -HALF + .75, z), (x + shift, -HALF + .42, z + 1.7), (x + shift, -HALF + .10, z + 3.4)], .032, 8)
+for t in np.linspace(.08, .94, 10):
+    tube(parts["grey_wood"], [(x - .03, -HALF + .75 - .65 * t, z + 3.4 * t), (x + .21, -HALF + .75 - .65 * t, z + 3.4 * t), (x + .45, -HALF + .75 - .65 * t, z + 3.4 * t)], .019, 7)
+
+# --- City wall and the towers of Herod ------------------------------------------------------------
+wall, trim = Mesh(), Mesh()
+for x in np.arange(-77, 38, 5.):
+    z = float(ground(np.array([x + 2.5]), np.array([38.8]))[0]) - .55
+    masonry(wall, x, x + 5.02, 36.5, 41.1, z - 1, z + 8, "S", course=.8, boss=.03)
+    for along in (x, x + 1.67, x + 3.33):
+        box(trim, along, along + .95, 36.5, 37, z + 7.9, z + 9, LIMESTONE * rng.normal(1, .04), .03)
+for x in (16.3, -29.7, 37):
+    z = float(ground(np.array([x]), np.array([38.8]))[0]) - .55
+    masonry(wall, x - 4.5, x + 4.5, 34.3, 43.3, z - 1, z + 12.3, "ESW", course=.85, boss=.035)
+    merlons(trim, x - 4.5, x + 4.5, 34.3, 43.3, moulding(trim, x - 4.5, x + 4.5, 34.3, 43.3, z + 12.3, ((.15, .06), (.18, .16))))
+kit.herod_towers(wall, trim)
+wall.build("wall", stone)
+trim.build("trim", stone)
+
+for name, mat in (("stone", stone), ("plaster", plaster), ("wood", wood), ("grey_wood", grey_wood), ("iron", iron), ("clay", clay), ("dark", dark),
+                  ("linen", linen), ("madder", madder), ("paving", paving), ("soil", soil)):
+    if parts[name].count:
+        parts[name].build(name.replace("_", "-"), mat, smooth=name in ("paving", "plaster", "clay", "linen", "madder"))
+
+# --- Plants ---------------------------------------------------------------------------------------
+for x, y, tall in ((-39.5, 8.5, 9.5), (37.5, 10, 8.5)):
+    palm(x, y, float(ground(np.array([x]), np.array([y]))[0]), tall, wood, leaves)
+bushes = scans("searsia_burchellii", .8, (1.0, 1.05, .8)) + scans("searsia_lucida", .8, (.95, 1.0, .8))[:4]
+places = np.array([(-42, 6.6, 1.9), (-36, 6.4, 2.2), (-34.6, 7.6, 1.6), (33.5, 6.6, 2.2), (36, 7.4, 1.8), (40.5, 6.4, 2.3), (41.5, 13, 2.2), (39, 19, 2.4)])
+for k, (x, y, size) in enumerate(places):
+    scatter(f"bush-{k}", bushes[k % len(bushes)], [[x, y, float(ground(np.array([x]), np.array([y]))[0])]], [size])
+tufts = [o for o in scans("grass_medium_01", .75, (1.3, 1.25, .8)) if "tiny" not in o.name]
+n = 230
+x, side = rng.uniform(-30, 36, n), rng.choice([-1, 1], n)
+where = np.c_[x, side * np.where(rng.random(n) < .6, 4.36, 3.73), slope(x) + .02]
+where[np.abs(where[:, 1]) > 4, 2] += .13
+which = rng.integers(0, len(tufts), n)
+for k, source in enumerate(tufts):
+    scatter(f"tuft-{k}", source, where[which == k], rng.uniform(.7, 1.9, (which == k).sum()), sink=.02, tilt=.1)
+
+rocks = [o for a in ("boulder_01", "namaqualand_boulder_02", "namaqualand_boulder_03") for o in scans(a, .5, (1.25, 1.15, 1.0))]
+n = 1500  # grit and small stones, swept to the sides
+x, side = rng.uniform(-24, 28, n), rng.choice([-1, 1], n)
+y = side * (3.70 - np.minimum(rng.exponential(.35, n), 3.4))
+grit = np.stack([x, y, tread_z[np.clip(np.searchsorted(tread_x, x) - 1, 0, None)]], -1)
+which = rng.integers(0, len(rocks), n)
+for k, source in enumerate(rocks):
+    size = np.clip(rng.lognormal(-3.5, .55, (which == k).sum()), .012, .10) / max(source.dimensions)
+    scatter(f"grit-{k}", source, grit[which == k], size, tilt=.3)
+
+# --- Late morning light and camera ------------------------------------------------------------------
+azimuth, altitude = math.radians(140), math.radians(55)
+sun = city.sun
+sun.rotation_euler = (math.pi / 2 - altitude, 0, math.pi - azimuth)
+sun.data.energy, sun.data.angle, sun.data.color = 5.2, math.radians(.53), (1, .90, .76)
+kit.photographed_sky("kloofendal_48d_partly_cloudy_puresky", azimuth, light=.62, backdrop=.50)
+camera = city.camera
+camera.data.type, camera.data.panorama_type, camera.data.clip_start, camera.data.clip_end = "PANO", "EQUIRECTANGULAR", .05, 9000
+camera.location = ORIGIN + EYE
+camera.rotation_euler = (math.pi / 2, 0, -math.pi / 2)  # the middle of the image looks down the street, to the east
+scene.render.resolution_x, scene.render.resolution_y = WIDTH, WIDTH // 2
+scene.cycles.samples, scene.cycles.max_bounces, scene.cycles.use_denoising = SAMPLES, 6, True
+scene.cycles.transparent_max_bounces = 12
+scene.render.film_transparent = False
+scene.view_settings.view_transform, scene.view_settings.look, scene.view_settings.exposure = "AgX", "AgX - Medium High Contrast", 0
+scene.render.image_settings.color_mode = "RGB"
+scene.render.filepath = str(city.texture.parent / "scene.png")
+bpy.ops.render.render(write_still=True)
+
+image = np.asarray(Image.open(scene.render.filepath).convert("RGB")).astype(np.float32) / 255
+away, solid = kit.distance(3000)
+haze = (1 - np.exp(-np.clip(away * 3000 - 60, 0, None) / 2600)) * solid
+image += (np.array([.62, .68, .76], np.float32) - image) * haze[..., None].astype(np.float32)
+Image.fromarray((np.clip(image, 0, 1) * 255).astype("uint8")).save(OUT, quality=88)
+print(OUT, OUT.stat().st_size)
