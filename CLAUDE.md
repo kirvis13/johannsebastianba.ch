@@ -167,6 +167,8 @@ One file per language (`en.js`, `nl.js`, `fr.js`, `de.js`), combined in `index.j
 }
 ```
 
+The Dutch lyrics are the translation by Ria van Hengel (eduardvanhengel.nl): free for non-commercial use with attribution, credited in the colophon. Do not edit her wording. Speakers must follow the German lyrics segment by segment, because the app shows them side by side.
+
 Note: `de` only has `lyrics`. `nl` has the most complete content (trivia, interpretation).
 
 **Glossary** → `src/data/glossary.js`

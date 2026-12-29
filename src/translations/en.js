@@ -261,6 +261,8 @@ export default {
         github_soon: "View on GitHub",
         video_copyright: "Video © Nederlandse Bachvereniging - allofbach.com",
         credits_title: "Credits & Sources",
+        dutch_translation_credit: "Dutch translation of the libretto © Ria van Hengel",
+        dutch_translation_terms: "free to use for non-commercial purposes with attribution",
         french_translation_credit: "French translation of the libretto by Hélène Decis-Lartigau"
     },
 };
