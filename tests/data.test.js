@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { titleToSlug } from '../src/utils/slugify.js';
+import { parseLyrics } from '../src/utils/parseLyrics.js';
 import en from '../src/translations/en.js';
 import nl from '../src/translations/nl.js';
 import fr from '../src/translations/fr.js';
@@ -55,4 +56,12 @@ test('all interface languages have the same keys', () => {
     const english = keys(en).sort();
     assert.deepEqual(keys(nl).sort(), english);
     assert.deepEqual(keys(fr).sort(), english);
+});
+
+test('Dutch lyrics follow the German ones speaker by speaker', () => {
+    for (const { id } of chapters) {
+        const { de, nl } = readJson(`details/${id}.json`).content;
+        const [german, dutch] = [de, nl].map(l => parseLyrics(l.lyrics).map(s => Boolean(s.speaker)));
+        assert.deepEqual(dutch, german, id);
+    }
 });

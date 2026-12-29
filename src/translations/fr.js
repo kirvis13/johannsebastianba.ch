@@ -261,6 +261,8 @@ export default {
         github_soon: "Voir sur GitHub",
         video_copyright: "Vidéo © Nederlandse Bachvereniging - allofbach.com",
         credits_title: "Crédits & Sources",
+        dutch_translation_credit: "Traduction néerlandaise du livret © Ria van Hengel",
+        dutch_translation_terms: "utilisation non commerciale autorisée avec mention de la source",
         french_translation_credit: "Traduction française du livret par Hélène Decis-Lartigau"
     },
 };

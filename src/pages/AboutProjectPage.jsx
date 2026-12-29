@@ -99,6 +99,18 @@ const AboutProjectPage = () => {
                             </a>
                         </li>
                         <li>
+                            <span className="text-neutral-300">🇳🇱 </span>
+                            <a
+                                href="https://www.eduardvanhengel.nl/vertalingen"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="underline underline-offset-4 decoration-white/30 hover:decoration-white/100 hover:text-white transition-all"
+                            >
+                                {t('about_project.dutch_translation_credit')}, eduardvanhengel.nl
+                            </a>
+                            {' '}({t('about_project.dutch_translation_terms')})
+                        </li>
+                        <li>
                             <span className="text-neutral-300">🇫🇷 </span>
                             <a
                                 href="https://helenedecislartigau.wordpress.com"
