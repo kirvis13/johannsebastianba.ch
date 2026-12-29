@@ -706,6 +706,23 @@ scene.collection.objects.link(camera)
 scene.camera = camera
 scene.render.engine = "CYCLES"
 scene.cycles.device = "CPU"
+if "--gpu" in sys.argv:  # NVIDIA (OPTIX, CUDA) or Apple (METAL)
+    cycles = bpy.context.preferences.addons["cycles"].preferences
+    for kind in ("OPTIX", "CUDA", "METAL"):
+        try:
+            cycles.compute_device_type = kind
+        except TypeError:  # not in this build of Blender
+            continue
+        cycles.refresh_devices()
+        found = [d for d in cycles.devices if d.type == kind]
+        if found:
+            break
+    else:
+        sys.exit("no graphics card found")
+    for device in cycles.devices:
+        device.use = device in found
+    scene.cycles.device = "GPU"
+    print("rendering on", kind, [d.name for d in found], flush=True)
 scene.cycles.samples = 12 if DRAFT else 32
 scene.cycles.use_denoising = True
 scene.cycles.max_bounces = 3

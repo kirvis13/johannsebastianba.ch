@@ -9,7 +9,7 @@ shops are shut and there are no figures. Late morning at the start of April.
 Scanned surfaces, plants and the photographed sky come from Poly Haven (polyhaven.com, CC0) and are downloaded once.
 
 Usage: pip install bpy rasterio scipy pillow shapely
-       python3 scripts/render-street.py OUTPUT.jpg [--draft]
+       python3 scripts/render-street.py OUTPUT.jpg [--draft] [--gpu]
 """
 import importlib
 import math
@@ -532,7 +532,9 @@ scene.render.film_transparent = False
 scene.view_settings.view_transform, scene.view_settings.look, scene.view_settings.exposure = "AgX", "AgX - Medium High Contrast", 0
 scene.render.image_settings.color_mode = "RGB"
 scene.render.filepath = str(city.texture.parent / "scene.png")
+started = time.time()
 bpy.ops.render.render(write_still=True)
+print(f"image rendered in {time.time() - started:.0f} s", flush=True)
 
 image = np.asarray(Image.open(scene.render.filepath).convert("RGB")).astype(np.float32) / 255
 away, solid = kit.distance(3000)
