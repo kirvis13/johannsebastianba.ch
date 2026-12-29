@@ -3,11 +3,12 @@ import { X, Feather, Music } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 
 const SourceModal = ({ isOpen, onClose, data }) => {
-    const { language } = useLanguage();
+    const { language, t } = useLanguage();
 
     if (!isOpen || !data) return null;
 
     const infoText = data.info?.[language] || data.info?.nl;
+    const timeGap = data.time_gap?.[language] || data.time_gap?.nl;
 
     return (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
@@ -36,7 +37,7 @@ const SourceModal = ({ isOpen, onClose, data }) => {
                         "{data.title}"
                     </h2>
                     <div className="text-xs uppercase tracking-widest text-gray-500 mt-2 font-bold">
-                        ORIGINAL SOURCE
+                        {t('ui.original_source')}
                     </div>
                 </div>
 
@@ -47,29 +48,29 @@ const SourceModal = ({ isOpen, onClose, data }) => {
                         <div className="bg-white/5 p-4 rounded border border-white/5 text-center">
                             <div className="text-gray-500 text-xs uppercase tracking-wider mb-2 flex items-center justify-center gap-2">
                                 <Music size={12} />
-                                Melody
+                                {t('ui.melody')}
                             </div>
                             <div className="text-white font-serif">{data.melody_origin}</div>
                         </div>
                         <div className="bg-white/5 p-4 rounded border border-white/5 text-center">
                             <div className="text-gray-500 text-xs uppercase tracking-wider mb-2 flex items-center justify-center gap-2">
                                 <Feather size={12} />
-                                Text
+                                {t('ui.text')}
                             </div>
                             <div className="text-white font-serif">{data.text_origin}</div>
                         </div>
                     </div>
 
                     {/* Time Gap */}
-                    <div className="text-center">
+                    {timeGap && <div className="text-center">
                         <div className="inline-block px-3 py-1 rounded-full bg-mp-blue/20 text-mp-blue text-xs font-mono border border-mp-blue/30">
-                            ⏳ {data.time_gap}
+                            ⏳ {timeGap}
                         </div>
-                    </div>
+                    </div>}
 
                     {/* Context Info */}
                     <div className="border-t border-white/10 pt-4">
-                        <h3 className="text-mp-gold text-sm font-bold uppercase tracking-wide mb-2">Context</h3>
+                        <h3 className="text-mp-gold text-sm font-bold uppercase tracking-wide mb-2">{t('ui.context')}</h3>
                         <p className="text-gray-300 text-sm leading-relaxed">
                             {infoText}
                         </p>

@@ -24,16 +24,16 @@ const TriviaCard = ({ trivia, language, t }) => {
                 // Styling based on category
                 let borderColor = 'border-mp-gold';
                 let icon = <Lightbulb size={16} />;
-                let label = t ? t('trivia') : 'Wist je dat?';
+                let label = t('trivia');
 
                 if (category.toLowerCase().includes('theolog')) {
                     borderColor = 'border-purple-500';
                     icon = <BookOpen size={16} className="text-purple-400" />;
-                    label = 'Theologie';
+                    label = t('ui.theology');
                 } else if (category.toLowerCase().includes('muzik') || category.toLowerCase().includes('musical')) {
                     borderColor = 'border-blue-500';
                     icon = <Music size={16} className="text-blue-400" />;
-                    label = 'Muziektheorie';
+                    label = t('ui.music_theory');
                 }
 
                 // Helper to render text with *italics*
@@ -69,7 +69,7 @@ const TriviaCard = ({ trivia, language, t }) => {
     );
 };
 
-const ChoraleTracker = ({ meta }) => {
+const ChoraleTracker = ({ meta, t }) => {
     if (!meta?.passion_chorale_counter) return null;
 
     // specific format: "1_of_5"
@@ -79,8 +79,8 @@ const ChoraleTracker = ({ meta }) => {
     return (
         <div className="mt-8 pt-6 border-t border-mp-dark/50">
             <div className="flex items-center justify-between mb-2">
-                <span className="text-mp-green text-xs uppercase tracking-widest font-bold">Passiekoraal</span>
-                <span className="text-gray-500 text-xs">{current} van {total}</span>
+                <span className="text-mp-green text-xs uppercase tracking-widest font-bold">{t('ui.passion_chorale')}</span>
+                <span className="text-gray-500 text-xs">{current} {t('ui.of')} {total}</span>
             </div>
             <div className="flex space-x-2">
                 {Array.from({ length: total }).map((_, i) => (
@@ -92,7 +92,7 @@ const ChoraleTracker = ({ meta }) => {
                 ))}
             </div>
             <p className="text-xs text-gray-500 mt-2 italic">
-                Volg de muzikale ontwikkeling van de melodie "O Haupt voll Blut und Wunden".
+                {t('ui.passion_chorale_hint')}
             </p>
         </div>
     );
@@ -177,7 +177,7 @@ const DetailsPanel = ({ currentChapter, details, currentTime, onPrevClick, onNex
         </div>
     );
 
-    const translationLabel = { en: 'English', nl: t('dutch'), fr: t('french') }[language] || t('dutch');
+    const translationLabel = { en: t('ui.english'), nl: t('dutch'), fr: t('french') }[language] || t('dutch');
 
     return (
         <div
@@ -348,7 +348,7 @@ const DetailsPanel = ({ currentChapter, details, currentTime, onPrevClick, onNex
                             />
 
                             {/* Chorale Tracker (if applicable) */}
-                            <ChoraleTracker meta={details.meta} />
+                            <ChoraleTracker meta={details.meta} t={t} />
 
                         </div>
                     ) : (

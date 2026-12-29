@@ -107,11 +107,6 @@ const PlayerHeader = ({ currentChapter, details, onSourceClick, onPrevClick, onN
                     No. {nbaNo}
                 </span>
 
-                {/* DEBUG ID */}
-                <span className="text-[10px] text-white font-mono opacity-30 ml-2">
-                    {currentChapter.id}
-                </span>
-
                 {/* Source Link */}
                 <button
                     onClick={onSourceClick}
@@ -131,14 +126,14 @@ const PlayerHeader = ({ currentChapter, details, onSourceClick, onPrevClick, onN
                     <button
                         onClick={onPrevClick}
                         className="p-1.5 bg-mp-dark border border-mp-darker hover:bg-mp-gold hover:text-mp-dark text-gray-400 rounded transition-colors"
-                        title="Previous Chapter"
+                        title={t('ui.previous_chapter')}
                     >
                         &lt;
                     </button>
                     <button
                         onClick={onNextClick}
                         className="p-1.5 bg-mp-dark border border-mp-darker hover:bg-mp-gold hover:text-mp-dark text-gray-400 rounded transition-colors"
-                        title="Next Chapter"
+                        title={t('ui.next_chapter')}
                     >
                         &gt;
                     </button>
@@ -146,8 +141,8 @@ const PlayerHeader = ({ currentChapter, details, onSourceClick, onPrevClick, onN
                         <button
                             onClick={onOpenChapters}
                             className="p-1.5 bg-mp-dark border border-mp-darker hover:bg-mp-gold hover:text-mp-dark text-gray-400 rounded transition-colors ml-1"
-                            title="All chapters"
-                            aria-label="Open chapter list"
+                            title={t('ui.all_chapters')}
+                            aria-label={t('ui.all_chapters')}
                         >
                             <List size={14} />
                         </button>

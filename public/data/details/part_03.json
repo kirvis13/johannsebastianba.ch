@@ -29,7 +29,7 @@
             "title": "Herzliebster Jesu, was hast du verbrochen",
             "melody_origin": "Johann Crüger (1640)",
             "text_origin": "Johann Heermann (1630)",
-            "time_gap": "reeds 87 jaar in gebruik voor Bachs Passie",
+            "time_gap": { "nl": "reeds 87 jaar in gebruik voor Bachs Passie", "en": "already in use for 87 years before Bach's Passion", "fr": "déjà en usage 87 ans avant la Passion de Bach" },
             "info": {
                 "nl": "Dit was een 'hit' in de Lutherse kerk. Bach harmoniseerde deze bekende melodie zodat de gemeente zich direct verbonden voelde met het lijden.",
                 "en": "This was a 'hit' in the Lutheran church. Bach harmonized this well-known melody so the congregation felt immediately connected to the suffering."

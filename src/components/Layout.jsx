@@ -82,7 +82,7 @@ const Layout = () => {
                     <button
                         onClick={() => setIsMobileNavOpen(true)}
                         className="md:hidden p-2 hover:bg-white/5 rounded-full transition-colors text-neutral-400 hover:text-white"
-                        aria-label="Open navigation"
+                        aria-label={t('ui.open_navigation')}
                     >
                         <Menu size={22} />
                     </button>
@@ -107,7 +107,7 @@ const Layout = () => {
                 <div className="flex flex-col h-full">
                     <div className="h-16 border-b border-white/10 flex items-center justify-between px-6">
                         <span className="text-mp-gold font-serif tracking-wide">{t('title')}</span>
-                        <button onClick={() => setIsMobileNavOpen(false)} className="hover:text-white transition-colors p-1">
+                        <button onClick={() => setIsMobileNavOpen(false)} aria-label={t('ui.close')} className="hover:text-white transition-colors p-1">
                             <X size={22} />
                         </button>
                     </div>

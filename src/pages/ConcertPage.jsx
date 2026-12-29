@@ -98,6 +98,7 @@ const ConcertPage = ({ chapters, currentChapter, setCurrentChapter }) => {
     };
 
     useEffect(() => {
+        let cancelled = false;
         if (currentChapter) {
             // 1. Load current chapter
             if (detailsCache.current[currentChapter.id]) {
@@ -106,7 +107,7 @@ const ConcertPage = ({ chapters, currentChapter, setCurrentChapter }) => {
             } else {
                 setDetails(null); // Only clear if we don't have it cached
                 fetchChapterDetails(currentChapter.id).then(data => {
-                    if (data && currentChapter.id === data.id) { // Ensure race condition safety
+                    if (data && !cancelled) { // Ignore answers for a chapter we already left
                         setDetails(data);
                         if (scrollRef.current) scrollRef.current.scrollTop = 0;
                     }
@@ -131,6 +132,7 @@ const ConcertPage = ({ chapters, currentChapter, setCurrentChapter }) => {
             // Initialize with first chapter if none selected
             setCurrentChapter(chapters[0]);
         }
+        return () => { cancelled = true; };
     }, [currentChapter, chapters, setCurrentChapter]);
 
     // --- Navigation ---
@@ -242,7 +244,7 @@ const ConcertPage = ({ chapters, currentChapter, setCurrentChapter }) => {
                     >
                         {language.toUpperCase()}
                     </button>
-                    <button onClick={() => setIsMenuOpen(true)} className="p-2 hover:bg-white/10 rounded-full text-mp-gold">
+                    <button onClick={() => setIsMenuOpen(true)} aria-label={t('ui.all_chapters')} className="p-2 hover:bg-white/10 rounded-full text-mp-gold">
                         <Menu size={24} />
                     </button>
                 </div>
@@ -261,7 +263,7 @@ const ConcertPage = ({ chapters, currentChapter, setCurrentChapter }) => {
                         onClick={() => setActiveTab('nl')}
                         className={`flex-1 py-3 text-sm uppercase tracking-widest font-bold transition-colors ${activeTab === 'nl' ? 'text-mp-gold border-b-2 border-mp-gold' : 'text-gray-500'}`}
                     >
-                        {language === 'en' ? 'ENGLISH' : 'NEDERLANDS'}
+                        {t({ en: 'ui.english', nl: 'dutch', fr: 'french' }[language])}
                     </button>
                 </div>
             </div>
@@ -292,11 +294,11 @@ const ConcertPage = ({ chapters, currentChapter, setCurrentChapter }) => {
                         </a>
 
                         <div>
-                            <h3 className="text-mp-gold text-xs uppercase tracking-widest mb-4 border-b border-white/10 pb-2 sticky top-0 bg-mp-dark z-10 pl-8">Original</h3>
+                            <h3 className="text-mp-gold text-xs uppercase tracking-widest mb-4 border-b border-white/10 pb-2 sticky top-0 bg-mp-dark z-10 pl-8">{t('ui.original')}</h3>
                             {renderTextColumn(combinedSegments, true)}
                         </div>
                         <div>
-                            <h3 className="text-mp-gold text-xs uppercase tracking-widest mb-4 border-b border-white/10 pb-2 sticky top-0 bg-mp-dark z-10">Translation</h3>
+                            <h3 className="text-mp-gold text-xs uppercase tracking-widest mb-4 border-b border-white/10 pb-2 sticky top-0 bg-mp-dark z-10">{t('ui.translation')}</h3>
                             {renderTextColumn(combinedSegments, false)}
                             <TriviaSection trivia={triviaData} t={t} />
                         </div>
@@ -334,19 +336,19 @@ const ConcertPage = ({ chapters, currentChapter, setCurrentChapter }) => {
                 <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex justify-end">
                     <div className="w-full md:w-96 bg-mp-darker h-full shadow-2xl flex flex-col border-l border-white/10 animate-slideInRight">
                         <div className="h-16 flex items-center justify-between px-6 border-b border-white/10">
-                            <h2 className="text-mp-gold font-serif text-lg">Hoofdstukken</h2>
-                            <button onClick={() => setIsMenuOpen(false)} className="text-gray-400 hover:text-white">
+                            <h2 className="text-mp-gold font-serif text-lg">{t('ui.chapters')}</h2>
+                            <button onClick={() => setIsMenuOpen(false)} aria-label={t('ui.close')} className="text-gray-400 hover:text-white">
                                 <X size={24} />
                             </button>
                         </div>
                         <div className="flex-1 overflow-y-auto p-4 space-y-2">
                             {chapters.map((chapter) => {
-                                // Part 2 detection (NBA 30 starts art 2)
+                                // Part 2 detection (NBA 30 starts part 2)
                                 return (
                                     <React.Fragment key={chapter.id}>
                                         {chapter.nba_no === "30" && (
                                             <div className="py-4 text-center text-mp-gold border-t border-b border-white/10 my-4 uppercase tracking-widest text-sm font-bold bg-white/5">
-                                                Deel 2
+                                                {t('ui.part_two')}
                                             </div>
                                         )}
 
