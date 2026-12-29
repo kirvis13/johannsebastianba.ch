@@ -86,13 +86,28 @@ def shape(verts, mix):
     return out
 
 
-def someone(sex, old=0., heavy=0., tall=1.):
-    """Weights of the body shapes: sex, share of old age, from thin (-1) to heavy (1)."""
+def features(seed):
+    """A face of its own, drawn at random and kept by its seed."""
+    chance, mix = np.random.default_rng(seed), {}
+    mix["head-" + chance.choice(["oval", "round", "square", "rectangular", "diamond", "triangular", "invertedtriangular"])] = chance.uniform(.2, .6)
+    for name, size in (("nose-hump", .8), ("nose-scale-horiz", .6), ("nose-scale-vert", .5), ("nose-scale-depth", .5), ("chin-width", .6), ("chin-height", .5), ("chin-prominent", .5),
+                       ("head-fat", .5), ("head-scale-horiz", .35), ("head-scale-vert", .35), ("mouth-scale-horiz", .5), ("l-cheek-bones", .6), ("l-cheek-volume", .6)):
+        amount = chance.uniform(-size, size)
+        for title in (name, "r" + name[1:]) if name[:2] == "l-" else (name,):
+            mix[f"{title}-{'incr' if amount > 0 else 'decr'}"] = abs(amount)
+    amount = chance.uniform(-.7, .7)
+    mix[f"eyebrows-trans-{'up' if amount > 0 else 'down'}"] = abs(amount)
+    return mix
+
+
+def someone(sex, old=0., heavy=0., tall=1., face=0):
+    """Weights of the body shapes: sex, share of old age, from thin (-1) to heavy (1); face = seed of the features."""
     mix = {f"caucasian-{sex}-young": (1 - old) * .75, f"caucasian-{sex}-old": old * .75, f"african-{sex}-young": (1 - old) * .25, f"african-{sex}-old": old * .25}
     build = "maxweight" if heavy > 0 else "minweight"
     for age, share in (("young", 1 - old), ("old", old)):
         mix[f"universal-{sex}-{age}-averagemuscle-averageweight"] = share * (1 - abs(heavy))
         mix[f"universal-{sex}-{age}-averagemuscle-{build}"] = share * abs(heavy)
+    mix.update(features(face))
     v = upright(shape(BASE, {k: s for k, s in mix.items() if s}))
     v[:, 2] -= v[:13380, 2].min()
     return v * tall
@@ -327,11 +342,11 @@ def faces_of(o):
     return np.array([[*p.vertices, p.vertices[-1]][:4] for p in o.data.polygons], np.int32)
 
 
-def dress(name, sex, pose, old=0., heavy=0., tall=1., skin=0, hem=.16, sleeve=.55, width=1., belt=True, mantle=None, veil=None, seat=None, beard=0., hair=0.):
+def dress(name, sex, pose, old=0., heavy=0., tall=1., skin=0, hem=.16, sleeve=.55, width=1., belt=True, mantle=None, veil=None, seat=None, beard=0., hair=0., face=0, gesture=None, staff=False):
     began = time.time()
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
-    rest = someone(sex, old, heavy, tall)
+    rest = someone(sex, old, heavy, tall, face)
     joint = heads(rest)
     shown = np.unique(QUADS)
     body = new_mesh("body", rest[:13380], QUADS[(QUADS < 13380).all(1)])
@@ -415,32 +430,57 @@ def dress(name, sex, pose, old=0., heavy=0., tall=1., skin=0, hem=.16, sleeve=.5
     renumber = np.zeros(len(BASE), int)
     renumber[shown] = np.arange(len(shown))
     out.update(body=posed[shown], body_faces=renumber[QUADS], body_uv=UVS[CORNERS], eyes=(QUADS >= 13380).all(1), skin=SKINS[skin],
-               beard=beard, hair=hair, seat=at["thigh_l"][1], head=np.array([*at["head"]]), rest_head=renumber[HEAD_ONLY], rest=rest[shown] / tall)
+               beard=beard, hair=hair, seat=at["thigh_l"][1], head=np.array([*at["head"]]), rest_head=renumber[HEAD_ONLY], rest=rest[shown] / tall,
+               neck=np.array([*at["neck_01"]]), chest=np.array([*at["spine_03"]]), turned=turned, still=at["thigh_l"][2] if seat else 0., staff=staff)
+    if gesture:  # the forearm that moves along with the talk, and what it carries
+        weight = np.zeros(len(BASE))
+        for bone, (index, share) in WEIGHTS.items():
+            if bone.endswith("_" + gesture) and bone.split("_")[0] in ("lowerarm", "hand", "thumb", *CURL):
+                weight[index] += share
+        out.update(arm=np.clip(weight[shown], 0, 1), elbow=np.array([*at[f"lowerarm_{gesture}"]]))
     return out
 
 
 # Angles in degrees around the axes of the world: x leans forward, y tips to the figure's right arm, z turns to its left
 ARMS = {"upperarm_l": (0, 33, 0), "upperarm_r": (0, -33, 0)}
 SIT = {"thigh_l": (-84, 4, 6), "thigh_r": (-84, -4, -8), "calf_l": (93, -4, 0), "calf_r": (100, 4, 0), "foot_l": (4, 0, 0), "foot_r": (-4, 0, 0)}
+CLASP = {"upperarm_l": (-14, 34, 0), "upperarm_r": (-14, -34, 0), "lowerarm_l": (-62, 0, -42), "lowerarm_r": (-66, 0, 42)}
 CAST = dict(
-    watcher=dict(sex="male", old=.3, skin=0, beard=.04, hair=.045, mantle=(1.75, .42, .80, .6),
+    watcher=dict(sex="male", old=.3, skin=0, beard=.04, hair=.045, mantle=(1.75, .42, .80, .6), face=1,
                  pose={**ARMS, "spine_02": (3, 2, 6), "neck_01": (4, 0, 10), "head": (4, 3, 14), "lowerarm_l": (-18, 0, 0), "lowerarm_r": (-12, 0, 0),
                        "thigh_l": (-7, 5, 0), "calf_l": (9, 0, 0), "thigh_r": (1, -3, 0)}),
-    woman=dict(sex="female", old=.25, tall=.96, skin=2, hair=.05, hem=.07, veil=(1.45, 1.25, .25),
-               pose={"upperarm_l": (-14, 34, 0), "upperarm_r": (-14, -34, 0), "lowerarm_l": (-62, 0, -42), "lowerarm_r": (-66, 0, 42), "head": (8, 0, -12), "neck_01": (5, 0, -6),
-                     "thigh_l": (-3, 2, 0), "calf_l": (4, 0, 0)}),
-    elder=dict(sex="male", old=.95, heavy=-.2, tall=.97, skin=1, beard=.10, hair=.06, veil=(1.05, .95, .3), seat=True, width=1.05,
-               pose={**SIT, "spine_01": (8, 0, 0), "spine_02": (10, 0, 0), "spine_03": (8, 0, 3), "neck_01": (6, 0, 4), "head": (4, 0, 8),
+    woman=dict(sex="female", old=.25, tall=.96, skin=2, hair=.05, hem=.07, veil=(1.45, 1.25, .25), face=2,
+               pose={**CLASP, "head": (12, 0, -12), "neck_01": (7, 0, -6), "thigh_l": (-3, 2, 0), "calf_l": (4, 0, 0)}),
+    elder=dict(sex="male", old=.95, heavy=-.2, tall=.97, skin=1, beard=.10, hair=.06, veil=(1.05, .95, .3), seat=True, width=1.05, face=3,
+               pose={**SIT, "spine_01": (8, 0, 0), "spine_02": (10, 0, 0), "spine_03": (8, 0, 3), "neck_01": (8, 0, 4), "head": (8, 0, 8),
                      "upperarm_l": (-42, 26, 0), "upperarm_r": (-40, -26, 0), "lowerarm_l": (-14, 0, -12), "lowerarm_r": (-22, 0, 14)}),
-    talker=dict(sex="male", old=.55, heavy=.35, tall=.98, skin=0, beard=.06, hair=.05, veil=(1.1, 1.0, .3),
+    talker=dict(sex="male", old=.55, heavy=.35, tall=.98, skin=0, beard=.06, hair=.05, veil=(1.1, 1.0, .3), face=4, gesture="r",
                 pose={**ARMS, "spine_02": (2, 0, -8), "head": (2, 0, -10), "upperarm_r": (-22, -30, 0), "lowerarm_r": (-68, 0, 12), "hand_r": (-8, 0, 10), "lowerarm_l": (-16, 0, 0),
                       "thigh_r": (-8, -4, 0), "calf_r": (8, 0, 0), "thigh_l": (2, 4, 0)}),
-    worker=dict(sex="male", old=.05, heavy=-.1, tall=1.02, skin=3, beard=.018, hair=.045, hem=.47, sleeve=.12, width=.95,
+    worker=dict(sex="male", old=.05, heavy=-.1, tall=1.02, skin=3, beard=.018, hair=.045, hem=.47, sleeve=.12, width=.95, face=5,
                 pose={**ARMS, "spine_01": (4, 0, 0), "neck_01": (6, 0, -12), "head": (4, 0, -18), "upperarm_l": (4, 27, 0), "lowerarm_l": (-58, 0, -48), "lowerarm_r": (-10, 0, 0),
                       "thigh_l": (-14, 4, 0), "calf_l": (22, 0, 0), "thigh_r": (3, -4, 0)}),
-    mother=dict(sex="female", old=.45, heavy=.25, tall=.94, skin=2, hair=.05, hem=.07, veil=(1.5, 1.2, .25),
-                pose={**ARMS, "upperarm_r": (-34, -22, 0), "lowerarm_r": (-112, 0, 34), "upperarm_l": (-8, 34, 0), "lowerarm_l": (-70, 0, -50), "head": (10, 4, 16), "neck_01": (6, 0, 8),
+    mother=dict(sex="female", old=.45, heavy=.25, tall=.94, skin=2, hair=.05, hem=.07, veil=(1.5, 1.2, .25), face=6,
+                pose={**ARMS, "upperarm_r": (-34, -22, 0), "lowerarm_r": (-112, 0, 34), "upperarm_l": (-8, 34, 0), "lowerarm_l": (-70, 0, -50), "head": (12, 4, 16), "neck_01": (8, 0, 8),
                       "spine_02": (4, 0, 4), "thigh_r": (-4, -3, 0), "calf_r": (5, 0, 0)}),
+    merchant=dict(sex="male", old=.6, heavy=.75, tall=.97, skin=1, beard=.05, hair=.03, width=1.08, mantle=(1.7, .5, .85, .6), face=7,
+                  pose={**CLASP, "upperarm_l": (-6, 36, 0), "upperarm_r": (-6, -36, 0), "spine_02": (-3, 0, -5), "head": (3, 0, -14), "neck_01": (3, 0, -8), "thigh_r": (-5, -5, 0), "calf_r": (6, 0, 0)}),
+    youth=dict(sex="male", old=0., heavy=-.45, tall=.95, skin=3, hair=.065, hem=.42, sleeve=.35, width=.92, face=8,
+               pose={**ARMS, "spine_01": (2, 3, 0), "head": (3, -4, 20), "neck_01": (3, 0, 12), "upperarm_r": (8, -28, 0), "lowerarm_r": (-22, 0, 10), "lowerarm_l": (-14, 0, 0),
+                     "thigh_r": (-12, -4, 0), "calf_r": (17, 0, 0), "thigh_l": (2, 5, 0)}),
+    greybeard=dict(sex="male", old=.9, heavy=.1, tall=.96, skin=1, beard=.11, hair=.05, mantle=(1.8, .45, .95, .6), face=9, gesture="r", staff=True,
+                   pose={**ARMS, "spine_01": (6, 0, 0), "spine_02": (8, 0, 0), "neck_01": (4, 0, 0), "head": (-4, 0, 6), "upperarm_r": (-34, -24, 0), "lowerarm_r": (-52, 0, 4), "lowerarm_l": (-16, 0, 0),
+                         "thigh_l": (-9, 3, 0), "calf_l": (12, 0, 0)}),
+    grandmother=dict(sex="female", old=.95, heavy=.45, tall=.92, skin=2, hair=.04, hem=.07, veil=(1.35, 1.1, .3), face=10,
+                     pose={**CLASP, "spine_01": (7, 0, 0), "spine_02": (9, 0, 0), "spine_03": (5, 0, 0), "neck_01": (4, 0, 6), "head": (2, 0, 8), "upperarm_l": (-10, 33, 0), "upperarm_r": (-10, -33, 0)}),
+    neighbour=dict(sex="male", old=.4, heavy=.1, tall=1.01, skin=0, beard=.03, hair=.04, hem=.2, face=11, gesture="l",
+                   pose={**ARMS, "spine_02": (2, 0, 10), "head": (3, 0, 10), "neck_01": (2, 0, 6), "upperarm_l": (-16, 30, 0), "lowerarm_l": (-74, 0, -10), "lowerarm_r": (-24, 0, 8),
+                         "thigh_l": (-6, 4, 0), "calf_l": (8, 0, 0)}),
+    maid=dict(sex="female", old=.08, heavy=-.25, tall=.95, skin=2, hair=.05, hem=.08, veil=(1.2, 1.35, .22), width=.95, face=12,
+              pose={**ARMS, "spine_02": (0, 0, 8), "neck_01": (6, 0, 10), "head": (8, 0, 12), "lowerarm_l": (-34, 0, -20), "upperarm_l": (-6, 32, 0), "lowerarm_r": (-14, 0, 0), "thigh_r": (-6, -2, 0), "calf_r": (8, 0, 0)}),
+    traveller=dict(sex="male", old=.2, heavy=0., tall=1.03, skin=4, beard=.03, hair=.02, veil=(1.25, .8, .35), hem=.25, face=13,
+                   pose={**ARMS, "spine_02": (2, 0, -6), "neck_01": (3, 0, -10), "head": (3, 2, -12), "upperarm_l": (-10, 30, 0), "lowerarm_l": (-46, 0, -30), "lowerarm_r": (-12, 0, 0),
+                         "thigh_r": (-10, -4, 0), "calf_r": (13, 0, 0), "thigh_l": (3, 4, 0)}),
 )
 
 
@@ -516,7 +556,7 @@ def strands(name, roots, normals, length, down, mat, seed, thick=.00016):
     return o
 
 
-def grow(name, d, place, mat, seed, dense=1.):
+def grow(name, d, place, mat, seed, dense=1., mirror=False):
     """Scalp hair and beard, by where they grow on a head at rest."""
     from PIL import Image
     faces, rest = d["body_faces"], d["rest"]
@@ -541,13 +581,75 @@ def grow(name, d, place, mat, seed, dense=1.):
         corner = place(d["body"])[chosen]
         normal = np.cross(corner[:, 2] - corner[:, 0], corner[:, 3] - corner[:, 1])
         area = np.linalg.norm(normal, axis=1) / 2
-        normal /= np.maximum(2 * area, 1e-9)[:, None]
+        normal /= np.maximum(2 * area, 1e-9)[:, None] * (-1 if mirror else 1)
         count = int(area.sum() * 1e4 * per_cm * dense)
         k = chance.choice(len(chosen), count, p=area / area.sum())
         u, v = chance.random((2, count, 1))
         c = corner[k]
         root = (c[:, 0] * (1 - u) + c[:, 1] * u) * (1 - v) + (c[:, 3] * (1 - u) + c[:, 2] * u) * v
-        strands(f"set-{name}-{part}", root, normal[k], length, down, mat, seed + 1, .00016 / dense)
+        yield strands(f"set-{name}-{part}", root, normal[k], length, down, mat, seed + 1, .00016 / dense)
+
+
+def ease(v, low, high):
+    k = np.clip((v - low) / (high - low), 0, 1)
+    return k * k * (3 - 2 * k)
+
+
+class Bystander:
+    """Remembers where everything of a figure lies, so that it can breathe, shift its weight and look around."""
+
+    def __init__(self, d, place, back, seed):
+        chance = np.random.default_rng(seed + 900)
+        self.d, self.place, self.back, self.parts = d, place, back, []
+        self.phase, self.pace = chance.uniform(0, 2 * math.pi, 8), chance.uniform(.85, 1.15, 8)
+        if "arm" in d:
+            from scipy.spatial import cKDTree
+            self.near = cKDTree(d["body"])
+
+    def add(self, data, kind="mesh"):
+        store = data.position_data if kind == "hair" else data.vertices
+        v = np.empty(len(data.points if kind == "hair" else data.vertices) * 3, np.float32)
+        store.foreach_get("vector" if kind == "hair" else "co", v)
+        v = self.back(v.reshape(-1, 3).astype(float))
+        d = self.d
+        off = np.linalg.norm(v[:, :2] - d["head"][:2], axis=1)
+        head = ease(v[:, 2], d["neck"][2] - .01, d["head"][2] + .05) * (1 - ease(off, .20, .34))
+        if kind == "hair":
+            head = np.ones(len(v))
+        front = ease((v - d["chest"]) @ (d["turned"] @ np.array([0, -1., 0])), -.05, .12)
+        chest = np.exp(-((v[:, 2] - d["chest"][2] - .03) / .13) ** 2)
+        rise = ease(v[:, 2], d["chest"][2] - .15, d["neck"][2])
+        sway = ease(v[:, 2], float(d["still"]) + .05, d["neck"][2] + .1)
+        arm = np.zeros(len(v))
+        if "arm" in d and kind != "hair" and not d.get("staff"):  # a hand on a staff stays there
+            far, k = self.near.query(v, k=6)
+            arm = d["arm"][k].mean(1) * (1 - ease(far[:, 0], .06, .20))
+        self.parts.append((data, kind, v, head[:, None], (front * chest)[:, None], rise[:, None], sway[:, None], arm[:, None]))
+
+    def move(self, t):
+        """Put the figure as it is at t seconds."""
+        d, p = self.d, self.phase
+
+        def wave(k, period):
+            return math.sin(2 * math.pi * t / (period * self.pace[k]) + p[k])
+
+        breath = .5 + .5 * wave(0, 4.1)
+        glance = turn(x=1.6 * wave(1, 5.3), z=7 * wave(2, 8.7) + 3 * wave(3, 4.9))
+        beat = turn(x=5 * wave(4, 2.3) + 3 * wave(5, 1.4), z=4 * wave(6, 3.1))
+        lean = d["turned"] @ np.array([.010 * wave(7, 7.3), .004 * wave(1, 6.1), 0])
+        ahead = d["turned"] @ np.array([0, -.006, .001])
+        for data, kind, v, head, chest, rise, sway, arm in self.parts:
+            out = v + breath * (chest * ahead + rise * np.array([0, 0, .0025]))
+            if arm.any():
+                out = out + arm * ((v - d["elbow"]) @ (beat - np.eye(3)).T)
+            out = out + head * ((v - d["head"]) @ (glance - np.eye(3)).T) + sway * lean
+            flat = self.place(out).astype(np.float32).ravel()
+            if kind == "hair":
+                data.position_data.foreach_set("vector", flat)
+                data.update_tag()
+            else:
+                data.vertices.foreach_set("co", flat)
+                data.update()
 
 
 def sandals(d):
@@ -598,6 +700,7 @@ def garment(name, verts, faces, mat, across=None, fine=True):
     mesh.from_pydata(verts.tolist(), [], faces)
     if across is not None:
         mesh.attributes.new("across", "FLOAT", "POINT").data.foreach_set("value", across.astype(np.float32))
+    mesh.attributes.new("first", "FLOAT_VECTOR", "POINT").data.foreach_set("vector", np.asarray(verts, np.float32).ravel())
     mesh.materials.append(mat)
     mesh.shade_smooth()
     o = bpy.data.objects.new(name, mesh)
@@ -618,6 +721,11 @@ def woven(worn, colour, stripe=None):
     n, link = mat.node_tree.nodes, mat.node_tree.links
     shader = next(o for o in n if o.type == "BSDF_PRINCIPLED")
     shader.inputs["Sheen Weight"].default_value = .15
+    first = n.new("ShaderNodeAttribute")  # the weave belongs to the cloth: it moves along instead of staying in place
+    first.attribute_name = "first"
+    for spot in [o.outputs["Position"] for o in n if o.type == "NEW_GEOMETRY"]:
+        for end in [q.to_socket for q in spot.links]:
+            link.new(first.outputs["Vector"], end)
     if stripe is not None:
         cross, size, off, near, mix = (n.new("ShaderNode" + k) for k in ("Attribute", "Math", "Math", "MapRange", "Mix"))
         cross.attribute_name = "across"
@@ -646,6 +754,11 @@ def stand(name, d, at, heading, worn, tunic, stripe=None, over=None, belt=(.13, 
 
     def place(v):
         return ((v - (0, 0, floor)) * ((-1, 1, 1) if mirror else (1, 1, 1))) @ turned.T + at
+
+    def back(v):
+        return ((v - at) @ turned) * ((-1, 1, 1) if mirror else (1, 1, 1)) + (0, 0, floor)
+
+    figure = Bystander(d, place, back, seed)
 
     def outward(f):
         return f[:, ::-1] if mirror else f
@@ -694,7 +807,25 @@ def stand(name, d, at, heading, worn, tunic, stripe=None, over=None, belt=(.13, 
     k = np.arange(72)
     garment(f"set-{name}-belt", band.reshape(-1, 3), np.concatenate([np.stack([r * 72 + k, r * 72 + (k + 1) % 72, (r + 1) * 72 + (k + 1) % 72, (r + 1) * 72 + k], -1) for r in range(3)]),
             woven(worn, belt))
-    grow(name, d, place, plain(f"set-{name}-hair", hair, .45), seed, dense)
+    if d.get("staff"):  # stands on the ground in the right hand
+        fore = d["body"][d["arm"] > .9]
+        reach = np.linalg.norm(fore - d["elbow"], axis=1)
+        grip = fore[(reach > .70 * reach.max()) & (reach < .85 * reach.max())].mean(0)  # in the fingers
+        a = np.linspace(0, 2 * math.pi, 11)[:-1]
+        rings = [np.c_[grip[0] + bow + r * np.cos(a), grip[1] + r * np.sin(a), np.full(10, floor + z)]
+                 for z, r, bow in ((0, .013, .02), (.3, .014, .006), (.6, .0145, .002), (.95, .015, 0), (1.2, .0155, .004), (1.42, .018, .012), (1.46, .012, .013))]
+        verts, sides = loft(rings)
+        mesh = bpy.data.meshes.new(f"set-{name}-staff")
+        mesh.from_pydata(place(np.array(verts)).tolist(), [], [list(dict.fromkeys(f)) for f in sides])
+        mesh.materials.append(plain("set-staff", (.13, .08, .045), .7))
+        mesh.shade_smooth()
+        bpy.context.scene.collection.objects.link(bpy.data.objects.new(f"set-{name}-staff", mesh))
+    for o in list(bpy.data.objects):
+        if o.name.startswith(f"set-{name}-") and o.type == "MESH":
+            figure.add(o.data)
+    for o in grow(name, d, place, plain(f"set-{name}-hair", hair, .45), seed, dense, mirror):
+        figure.add(o.data, "hair")
+    return figure
 
 
 if __name__ == "__main__":

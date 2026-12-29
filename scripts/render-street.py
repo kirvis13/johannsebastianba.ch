@@ -15,7 +15,7 @@ Usage: pip install bpy rasterio scipy pillow shapely
 Writes point-1.jpg (nearest to Pilate) to point-7.jpg and points.json, with the places of the viewpoints and objects.
 With --walk it writes the frames of a 360 degree video instead: a walk between two places in metres along the street,
 at 1.2 m/s and 24 frames a second (walk-0001.jpg and on). --only then picks frames.
-With --people the bystanders made by figures.py stand along the street.
+With --people the bystanders made by figures.py stand along the street; in a walk they breathe, look around and gesture.
 """
 import importlib
 import json
@@ -207,6 +207,7 @@ earth = around(gu, gv) - .10
 earth[(gu > WEST + .2) & (gu < EAST - .2) & (np.abs(gv) < 3.7)] -= .9
 parts["soil"].add(np.stack([gu, gv, earth], -1), np.stack([index[:-1, :-1], index[:-1, 1:], index[1:, 1:], index[1:, :-1]], -1).reshape(-1, 4))
 
+kerb = []
 for side in (-1, 1):  # a raised edge along the houses
     x = WEST
     while x < EAST:
@@ -215,6 +216,7 @@ for side in (-1, 1):  # a raised edge along the houses
             if side < 0 and x < corner - .1 < x + long:
                 long = corner - x
         z = float(slope(x + long / 2)) + (.15 if side > 0 or -27.5 < x < 40.1 else .035)  # flush where a side street begins
+        kerb.append((side, x, x + long, z))
         edge = sorted((side * 3.74, side * (HALF + .2)))
         box(parts["stone"], x + .006, x + long - .006, *edge, z - .9, z + rng.normal(0, .008), LIMESTONE * rng.normal(1, .07), .035)
         x += long
@@ -794,6 +796,8 @@ which = life.integers(0, len(rocks), n)
 for k, source in enumerate(rocks):
     scatter(f"crumbs-{k}", source, crumbs[which == k], np.clip(life.lognormal(-3.9, .55, (which == k).sum()), .008, .07) / max(source.dimensions), tilt=.4)
 
+crowd = []
+
 # --- Bystanders -----------------------------------------------------------------------------------
 if PEOPLE:
     figures = importlib.import_module("figures")
@@ -807,26 +811,34 @@ if PEOPLE:
         """heading: 0 looks south across the street, 90 down the street, -90 towards the viewer who comes down it."""
         k = np.clip(np.searchsorted(tread_x, x) - 1, 0, None)
         if abs(y) < 3.74:  # both feet on one step
-            x = float(np.clip(x, treads[k][0] + .4, treads[k][1] - .4))
-        z = float(slope(x)) + .15 if abs(y) > 3.74 else tread_z[k]
+            low, high = treads[k][0], treads[k][1] - .4  # away from the higher step, which would hide the feet
+            x, z = float(np.clip(x, min(low + .8, high), high)), tread_z[k]
+        else:  # or on one block of the raised edge
+            _, a, b, z = next(q for q in kerb if q[0] == np.sign(y) and q[1] <= x < q[2])
+            x = float(np.clip(x, a + .38, b - .38)) if b - a > .76 else (a + b) / 2
         close = nearest(x, y) < 9
-        figures.stand(f"{who}-{len(marks)}", cast[who], ORIGIN + (x, y, z - .004), heading, worn, seed=len(marks), dense=1. if close else .25, **look)
+        crowd.append(figures.stand(f"{who}-{len(marks)}", cast[who], ORIGIN + (x, y, z - .004), heading, worn, seed=len(marks), dense=1. if close else .25, **look))
         marks.append(dict(kind="bystander", at=[x, y, z + 1.6]))
 
     bench = next(b for b in benches if b[1] < 0 and 5 < b[0] < 16)
     old = cast["elder"]
-    bystander("elder", bench[0] + .15, -(HALF - .20) + float(old["seat"]), 180, tunic=UNDYED, over=GREY, hair=(.36, .33, .29), tone=(.64, .56, .50))
-    bystander("watcher", 13.6, -2.75, -110, tunic=BLEACHED, stripe=MADDER, over=WALNUT)
-    bystander("woman", 8.9, 3.0, 62, tunic=RUST, over=UNDYED, tone=(.76, .66, .58))
-    bystander("mother", 10.3, 3.1, -72, tunic=INDIGO, over=SAND_, tone=(.70, .60, .52))
-    bystander("worker", 17.4, 2.7, -75, tunic=UNDYED, tone=(.64, .53, .45))
-    bystander("talker", 20.2, -2.3, 20, tunic=BLEACHED, stripe=INDIGO, over=OLIVE)
-    bystander("watcher", 21.3, -1.75, -95, tunic=RUST, over=INDIGO, mirror=True)
-    for who, x, y, heading, look in (("mother", 26.5, 2.9, -80, dict(tunic=WALNUT, over=BLEACHED, mirror=True)), ("talker", 27.6, 2.4, -120, dict(tunic=SAND_, over=GREY)),
-                                     ("woman", 31.5, -2.8, -60, dict(tunic=OLIVE, over=RUST)), ("worker", 33, -2.2, -90, dict(tunic=UNDYED, mirror=True)),
-                                     ("watcher", 36, 2.2, -80, dict(tunic=BLEACHED, over=RUST)), ("watcher", -9.5, -2.6, 75, dict(tunic=SAND_, stripe=DARK, over=GREY, mirror=True)),
-                                     ("woman", -12, 2.9, 60, dict(tunic=GREY, over=SAND_, mirror=True))):
-        bystander(who, x, y, heading, **look)
+    # Whoever stands close looks away from the walk: at each other, a door or down the street
+    bystander("elder", bench[0], -(HALF - .20) + float(old["seat"]), 180, tunic=UNDYED, over=GREY, hair=(.36, .33, .29), tone=(.64, .56, .50))
+    bystander("watcher", 13.9, -2.75, 118, tunic=BLEACHED, stripe=MADDER, over=WALNUT)
+    bystander("woman", 8.9, 3.0, 112, tunic=RUST, over=UNDYED, tone=(.76, .66, .58))
+    bystander("mother", 10.3, 3.1, -132, tunic=INDIGO, over=SAND_, tone=(.70, .60, .52))
+    bystander("worker", 17.4, 2.7, 35, tunic=UNDYED, tone=(.64, .53, .45))
+    bystander("talker", 19.6, -2.5, 60, tunic=BLEACHED, stripe=INDIGO, over=OLIVE)
+    bystander("merchant", 21.0, -1.9, -75, tunic=RUST, over=INDIGO, hair=(.20, .17, .14), tone=(.70, .61, .54))
+    bystander("youth", 22.8, 2.9, -60, tunic=SAND_, tone=(.70, .58, .49))
+    bystander("grandmother", 26.3, 3.0, 70, tunic=WALNUT, over=BLEACHED, hair=(.40, .38, .35), tone=(.72, .63, .56))
+    bystander("neighbour", 27.5, 2.6, -80, tunic=SAND_, stripe=DARK, tone=(.66, .56, .48))
+    bystander("greybeard", 25.0, -2.9, -95, tunic=GREY, over=UNDYED, hair=(.42, .40, .37), tone=(.66, .57, .51))
+    bystander("maid", 31.5, -2.8, -60, tunic=OLIVE, over=RUST, tone=(.78, .68, .60))
+    bystander("traveller", 34, 1.8, -90, tunic=UNDYED, over=GREY, tone=(1.5, 1.3, 1.15))
+    bystander("traveller", -9.5, -2.6, 75, tunic=BLEACHED, stripe=DARK, over=WALNUT, tone=(1.5, 1.3, 1.15), mirror=True)
+    bystander("grandmother", -12, 2.9, 40, tunic=GREY, over=SAND_, hair=(.40, .38, .35), tone=(.72, .63, .56), mirror=True)
+    bystander("youth", -13.2, 2.7, 70, tunic=RUST, tone=(.70, .58, .49), mirror=True)
 
 # --- Late morning light and camera ------------------------------------------------------------------
 azimuth, altitude = math.radians(130), math.radians(46)
@@ -871,6 +883,8 @@ if WALK:
     scene.render.image_settings.file_format, scene.render.image_settings.quality = "JPEG", 95
     for n in [n for n in range(1, len(PATH) + 1) if not any(a.startswith("--only=") for a in sys.argv) or n in ONLY]:
         camera.location = ORIGIN + PATH[n - 1]
+        for figure in crowd:
+            figure.move((n - 1) / 24)
         scene.render.filepath = str(OUT / f"walk-{n:04d}.jpg")
         started = time.time()
         bpy.ops.render.render(write_still=True)
