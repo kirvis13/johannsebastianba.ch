@@ -606,6 +606,7 @@ camera.rotation_euler = (math.pi / 2, 0, -math.pi / 2)  # the middle of the imag
 scene.render.resolution_x, scene.render.resolution_y = WIDTH, WIDTH // 2
 scene.cycles.samples, scene.cycles.max_bounces, scene.cycles.use_denoising = SAMPLES, 6, True
 scene.cycles.transparent_max_bounces = 12
+scene.cycles.denoising_use_gpu = "--gpu" in sys.argv
 scene.render.film_transparent = False
 scene.view_settings.view_transform, scene.view_settings.look, scene.view_settings.exposure = "AgX", "AgX - Medium High Contrast", 0
 scene.render.image_settings.color_mode = "RGB"
