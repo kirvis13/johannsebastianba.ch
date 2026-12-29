@@ -3,8 +3,9 @@ import { Link, Outlet, useLocation } from 'react-router-dom';
 import { Menu, X, Globe, ChevronDown } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { projectConfig } from '../config/project';
+import { titleToSlug } from '../utils/slugify';
 
-const Layout = () => {
+const Layout = ({ currentChapter }) => {
     const { language, setLanguage, availableLanguages, t } = useLanguage();
     const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
     const [langOpen, setLangOpen] = useState(false);
@@ -19,7 +20,9 @@ const Layout = () => {
             ? location.pathname === item.path
             : location.pathname.startsWith('/' + item.path);
 
-    const navTarget = (item) => item.id === 'player' ? '/play/kommt-ihr-toechter' : item.path;
+    // The player link returns to the chapter the viewer was in
+    const playerPath = `/play/${currentChapter ? titleToSlug(currentChapter.title) : 'kommt-ihr-toechter'}`;
+    const navTarget = (item) => item.id === 'player' ? playerPath : item.path;
 
     return (
         <div className="flex flex-col h-screen bg-mp-dark text-mp-text font-sans selection:bg-mp-gold selection:text-mp-dark">

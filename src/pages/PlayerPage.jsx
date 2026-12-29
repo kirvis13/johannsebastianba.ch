@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { X, Search } from 'lucide-react';
 import { titleToSlug } from '../utils/slugify';
+import { loadPlaybackPosition, savePlaybackPosition } from '../utils/playbackPosition';
 import VideoPlayer from '../components/VideoPlayer';
 import DetailsPanel from '../components/DetailsPanel';
 import InterpretationPanel from '../components/InterpretationPanel';
@@ -45,7 +46,12 @@ const PlayerPage = ({ chapters, currentChapter, setCurrentChapter, videoPlayerRe
 
             if (isFirstSync) {
                 // Deep link or return to this page: line up the video without autoplaying
-                if (target.start > 0) videoPlayerRef.current?.cueAt(target.start);
+                // Resume where the viewer left off if that was in this chapter
+                const next = chapters[chapters.indexOf(target) + 1];
+                const saved = loadPlaybackPosition();
+                const canResume = saved !== null && saved >= target.start && (!next || saved < next.start);
+                const position = canResume ? saved : target.start;
+                if (position > 0) videoPlayerRef.current?.cueAt(position);
             } else if (target.id !== currentChapter?.id) {
                 videoPlayerRef.current?.seekTo(target.start);
             }
@@ -73,6 +79,7 @@ const PlayerPage = ({ chapters, currentChapter, setCurrentChapter, videoPlayerRe
 
     const handleTimeUpdate = useCallback((time) => {
         setCurrentTime(time);
+        savePlaybackPosition(time);
         const current = chapters.find((chapter, index) => {
             const next = chapters[index + 1];
             return time >= chapter.start && (!next || time < next.start);

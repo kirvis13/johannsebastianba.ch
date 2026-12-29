@@ -29,7 +29,7 @@ function App() {
     // Removed HelmetProvider
     <Suspense fallback={<div className="min-h-screen bg-black flex items-center justify-center text-amber-500">Loading...</div>}>
       <Routes>
-        <Route path="/" element={<Layout />}>
+        <Route path="/" element={<Layout currentChapter={currentChapter} />}>
           <Route path="play" element={<Navigate to="/play/kommt-ihr-toechter" replace />} />
           {projectConfig.routes.filter(r => r.id !== 'concert').map(route => {
             const Component = componentMap[route.component];
