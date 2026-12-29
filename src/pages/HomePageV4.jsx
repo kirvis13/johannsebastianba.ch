@@ -66,9 +66,12 @@ const HomePageV4 = () => {
                     loop
                     muted
                     playsInline
+                    poster="/images/hero-poster.webp"
                     className="absolute inset-0 w-full h-full object-cover opacity-40 grayscale-[20%]"
                 >
-                    <source src="/videos/hero.mp4" type="video/mp4" />
+                    {/* With reduced motion no source matches, so only the poster is shown */}
+                    <source src="/videos/hero-720.mp4" type="video/mp4" media="(prefers-reduced-motion: no-preference) and (max-width: 768px)" />
+                    <source src="/videos/hero.mp4" type="video/mp4" media="(prefers-reduced-motion: no-preference)" />
                 </video>
             </div>
             <div className="absolute inset-0 bg-gradient-to-b from-neutral-900/0 via-neutral-900/50 to-neutral-950 pointer-events-none" />
@@ -85,7 +88,7 @@ const HomePageV4 = () => {
                         <span>{t('title').split(' ')[0]}</span>
                         <span className="md:ml-4">{t('title').split(' ').slice(1).join(' ')}</span>
                     </h1>
-                    <p className="block text-xl md:text-3xl text-neutral-500 mt-2 font-light italic tracking-widest font-sans opacity-80">
+                    <p className="block text-xl md:text-3xl text-neutral-300 mt-2 font-light italic tracking-widest font-sans opacity-80">
                         {t('subtitle')}
                     </p>
                 </header>
@@ -118,7 +121,7 @@ const HomePageV4 = () => {
                         <h3 className="text-lg font-serif text-white mb-2 group-hover:text-mp-gold transition-colors">
                             {t('nav_anatomy') || "Discover"}
                         </h3>
-                        <p className="text-sm text-neutral-500 group-hover:text-neutral-400 leading-relaxed">
+                        <p className="text-sm text-neutral-300 group-hover:text-neutral-200 leading-relaxed">
                             {t('discover_cta') || "Explore the forms, layers, and hidden codes."}
                         </p>
                     </button>
@@ -133,7 +136,7 @@ const HomePageV4 = () => {
                         <h3 className="text-lg font-serif text-white mb-2 group-hover:text-mp-gold transition-colors">
                             {t('nav_story') || "The Story"}
                         </h3>
-                        <p className="text-sm text-neutral-500 group-hover:text-neutral-400 leading-relaxed">
+                        <p className="text-sm text-neutral-300 group-hover:text-neutral-200 leading-relaxed">
                             {t('story_cta') || "Follow the timeline of the Passion."}
                         </p>
                     </button>

@@ -78,7 +78,7 @@ public/
 │   ├── index.json           # Index of all chapters (metadata + timestamps)
 │   └── details/             # 81 JSON files (part_01.json … part_80.json)
 ├── images/                  # WebP optimized assets
-└── videos/                  # hero.mp4 homepage background
+└── videos/                  # Homepage background: hero.mp4 (1080p), hero-720.mp4 (≤768px); poster in images/
 ```
 
 ## Internationalization (i18n)
