@@ -54,7 +54,6 @@ const HomePageV4 = () => {
         if (!video) return;
         video.muted = true;
         video.setAttribute('muted', '');
-        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
         // Rejected when the browser refuses autoplay (e.g. low power mode): the poster stays
         video.play().catch(() => {});
     }, []);
@@ -83,9 +82,8 @@ const HomePageV4 = () => {
                     poster="/images/hero-poster.webp"
                     className="absolute inset-0 w-full h-full object-cover opacity-40 grayscale-[20%]"
                 >
-                    {/* With reduced motion no source matches, so only the poster is shown */}
-                    <source src="/videos/hero-720.mp4" type="video/mp4" media="(prefers-reduced-motion: no-preference) and (max-width: 768px)" />
-                    <source src="/videos/hero.mp4" type="video/mp4" media="(prefers-reduced-motion: no-preference)" />
+                    <source src="/videos/hero-720.mp4" type="video/mp4" media="(max-width: 768px)" />
+                    <source src="/videos/hero.mp4" type="video/mp4" />
                 </video>
             </div>
             <div className="absolute inset-0 bg-gradient-to-b from-neutral-900/0 via-neutral-900/50 to-neutral-950 pointer-events-none" />
