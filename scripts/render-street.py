@@ -1,4 +1,4 @@
-"""Renders a 360 degree view in a street of the Upper City, halfway between Pilate and Golgotha (Matthew 27:31-32).
+"""Renders seven 360 degree views, 12 m apart, in a street of the Upper City between Pilate and Golgotha (Matthew 27:31-32).
 
 Trial, not shown on the site. The street is an assumption: no street has been excavated here. Its line and width
 come from cityPlan.json, its slope from the survey of 1865, the plots and heights of the houses from render-map.py.
@@ -9,9 +9,12 @@ shops are shut and there are no figures. Late morning at the start of April.
 Scanned surfaces, plants and the photographed sky come from Poly Haven (polyhaven.com, CC0) and are downloaded once.
 
 Usage: pip install bpy rasterio scipy pillow shapely
-       python3 scripts/render-street.py OUTPUT.jpg [--draft] [--gpu]
+       python3 scripts/render-street.py OUTPUT_FOLDER [--draft] [--gpu] [--only=1,4]
+
+Writes point-1.jpg (nearest to Pilate) to point-7.jpg and points.json, with the places of the viewpoints and objects.
 """
 import importlib
+import json
 import math
 import sys
 import time
@@ -32,6 +35,8 @@ from scene_kit import (WHITE, Mesh, box, cloth, lathe, leafy, masonry, merlons, 
 began = time.process_time()
 DRAFT = "--draft" in sys.argv
 OUT = Path(next(a for a in sys.argv[1:] if not a.startswith("-")))
+OUT.mkdir(parents=True, exist_ok=True)
+ONLY = [int(n) for a in sys.argv if a.startswith("--only=") for n in a[7:].split(",")] or range(1, 8)
 WIDTH, SAMPLES = (2048, 12) if DRAFT else (6144, 72)
 scene = city.scene
 # Local axes in metres: x runs down the street to the east, y = 0 in the middle, z = 0 near the eye point
@@ -105,7 +110,22 @@ def level(x, y):
     return np.full(x.shape, step) if WEST < x.mean() < EAST and abs(y.mean()) < HALF else ground(x, y)
 
 
-EYE = np.array([0, -.35, float(level(np.array([0.]), np.array([0.]))[0]) + 1.65])
+def around(x, y):
+    """Top of the paving beside and beyond the street: joins the street without a step."""
+    x, y = np.asarray(x, float), np.asarray(y, float)
+    off = np.hypot(np.clip(np.maximum(WEST - x, x - EAST), 0, None), np.clip(np.abs(y) - HALF, 0, None))
+    k = np.clip(off / 6, 0, 1)
+    k = k * k * (3 - 2 * k)
+    return (1 - k) * (slope(np.clip(x, WEST, EAST)) + np.where(np.abs(y) < 3.72, -.01, .03)) + k * ground(x, y)
+
+
+EYES = np.array([(x, -.35, float(level(np.array([x]), np.array([0.]))[0]) + 1.65) for x in np.arange(-36., 37, 12)])
+
+
+def nearest(x, y):
+    """Distance on the ground to the nearest viewpoint."""
+    return np.hypot(np.asarray(x)[..., None] - EYES[:, 0], np.asarray(y)[..., None] - EYES[:, 1]).min(-1)
+
 
 # --- Materials ----------------------------------------------------------------------------------
 ROCK = (("worn_rock_natural_01", 1.3, .9, .03), ("concrete_wall_003", 3.4, .35, .01))
@@ -144,14 +164,14 @@ for x0, x1, z in treads:
         wide = rng.uniform(.7, 1.5)
         box(parts["stone"], x1 - .35, x1 - .012 + rng.normal(0, .004), y + .004, min(y + wide, HALF) - .004, z - .8, z - .028, LIMESTONE * rng.normal(.92, .06), .03)
         y += wide
-    box(parts["soil"], x0, x1 - .1, -HALF - .5, HALF + .5, z - 1, z - .042)
+    box(parts["soil"], x0, x1 - .1, -HALF - .15, HALF + .15, z - 1, z - .042)
 rects = np.array(rects)
-far = np.hypot(rects[:, :2].mean(1) - EYE[0], rects[:, 2:].mean(1) - EYE[1])
+far = nearest(rects[:, :2].mean(1), rects[:, 2:].mean(1))
 slabs(rects[far < 7], 22 if DRAFT else 46, parts["paving"], level)
 slabs(rects[(far >= 7) & (far < 18)], 16, parts["paving"], level)
 slabs(rects[far >= 18], 8, parts["paving"], level)
 corners = []
-for bx0, bx1, by0, by1 in ((-66, WEST, -62, 12), (WEST, -26, -62, -HALF), (EAST, 64, -8, 36), (30, EAST, HALF, 36)):
+for bx0, bx1, by0, by1 in ((-66, WEST - .5, -62, 12), (WEST - .5, -27.4, -62, -HALF - .2), (EAST + .5, 64, -8, 36), (30, EAST + .5, HALF + .2, 36), (40.2, EAST + .5, -8, -HALF - .2)):
     x = bx0
     while x < bx1:
         wide, y = min(rng.uniform(.9, 1.6), bx1 - x), by0
@@ -160,29 +180,46 @@ for bx0, bx1, by0, by1 in ((-66, WEST, -62, 12), (WEST, -26, -62, -HALF), (EAST,
             corners.append((x, x + wide, y, min(y + long, by1)))
             y += long
         x += wide
-slabs(np.array(corners), 6, parts["paving"], lambda x, y: ground(x, y))
+corners = np.array(corners)
+far = nearest(corners[:, :2].mean(1), corners[:, 2:].mean(1))
+for near, away, res in ((0, 9, 14 if DRAFT else 40), (9, 20, 14), (20, 999, 6)):
+    slabs(corners[(far >= near) & (far < away)], res, parts["paving"], around)
 
-gu, gv = np.meshgrid(np.arange(-70, 66.1, 2), np.arange(-66, 36.1, 2))  # earth under everything
+gu, gv = np.meshgrid(np.arange(-70, 66.1, .5), np.arange(-66, 36.1, .5))  # earth under everything
 index = np.arange(gu.size).reshape(gu.shape)
-earth = ground(gu, gv) - .06
-earth[(gu > WEST - 2) & (gu < EAST + 2) & (np.abs(gv) < HALF + 1)] -= .9
+earth = around(gu, gv) - .10
+earth[(gu > WEST + .2) & (gu < EAST - .2) & (np.abs(gv) < 3.7)] -= .9
 parts["soil"].add(np.stack([gu, gv, earth], -1), np.stack([index[:-1, :-1], index[:-1, 1:], index[1:, 1:], index[1:, :-1]], -1).reshape(-1, 4))
 
 for side in (-1, 1):  # a raised edge along the houses
     x = WEST
     while x < EAST:
         long = min(rng.uniform(.9, 1.9), EAST - x)
-        z = float(slope(x + long / 2)) + .15
+        for corner in (-27.4, 40.2):
+            if side < 0 and x < corner - .1 < x + long:
+                long = corner - x
+        z = float(slope(x + long / 2)) + (.15 if side > 0 or -27.5 < x < 40.1 else .035)  # flush where a side street begins
         edge = sorted((side * 3.74, side * (HALF + .2)))
         box(parts["stone"], x + .006, x + long - .006, *edge, z - .9, z + rng.normal(0, .008), LIMESTONE * rng.normal(1, .07), .035)
         x += long
+
+for x0, x1 in ((WEST - .5, WEST), (EAST, EAST + .5)):  # a row of blocks across, at both ends
+    y = -HALF - .2
+    while y < HALF + .2:
+        long = min(rng.uniform(.9, 1.7), HALF + .2 - y)
+        box(parts["stone"], x0 + .006, x1 - .006, y + .006, y + long - .006, float(slope((x0 + x1) / 2)) - 1, float(slope((x0 + x1) / 2)) + .03 + rng.normal(0, .006), LIMESTONE * rng.normal(1, .07), .035)
+        y += long
 
 
 # --- Houses -------------------------------------------------------------------------------------
 # A front is built along +x, facing -y, and then turned into place.
 def coursed(mesh, width, z0, z1, holes, course, colour, bed=0.):
     """Wall of roughly dressed stones that leaves the openings free."""
-    marks = sorted({z0, z1, *(h for hole in holes for h in hole[2:] if z0 < h < z1)})
+    marks = [z0]
+    for h in sorted(h for hole in holes for h in hole[2:]):  # no slivers: the frames cover the difference
+        if marks[-1] + .12 < h < z1 - .12:
+            marks.append(h)
+    marks.append(z1)
     for low, high in zip(marks, marks[1:]):
         rows = max(1, round((high - low) / course))
         rows_z = np.linspace(low, high, rows + 1)
@@ -232,13 +269,23 @@ def panel(width, z0, z1, holes, cell):
 def coat(mesh, width, z0, z1, holes, cell, colour, loss, seed, foot):
     """Hand-smoothed plaster that has come off in places, most of all near the ground."""
     u, v, mu, mv, quads, keep = panel(width, z0, z1, holes, cell)
+    loose = np.random.default_rng(seed)  # shifted grid points: a ragged edge in place of small square steps
+    fixed_u, fixed_v = [0, width, *(m for h in holes for m in h[:2])], [z0, z1, *(m for h in holes for m in h[2:])]
+    u = u + loose.uniform(-.42, .42, u.shape) * cell * ~np.isclose(u[..., None], fixed_u).any(-1)
+    v = v + loose.uniform(-.42, .42, v.shape) * cell * ~np.isclose(v[..., None], fixed_v).any(-1)
     s = seed * 37.
-    field = city.noise(u + s, v, 1.9, 81) + .55 * city.noise(u + s, v, .5, 82) + .22 * city.noise(u + s, v, .16, 83)
+    field = city.noise(u + s, v, 1.9, 81) + .55 * city.noise(u + s, v, .5, 82) + .22 * city.noise(u + s, v, .16, 83) + .10 * city.noise(u + s, v, .06, 87)
     field += loss - .9 * np.exp(-np.clip(v - np.interp(u, np.arange(len(foot)) * .5, foot), 0, None) / .55)  # above zero: plaster still there
     lumps = .012 * city.noise(u + s, v, .9, 84) + .005 * city.noise(u + s, v, .22, 85)
-    y = -(.040 + lumps) * np.clip(field / .10, -1, 1) - .012
+    y = -(.040 + lumps) * np.clip(field / .05, -1, 1)  # a broken edge, not a slope
+    y -= .012
     tone = colour * (1 + .07 * np.clip(city.noise(mu + s, mv, 2.4, 86), -1.5, 1.5))[..., None]
     mesh.add(np.stack([u, y, v], -1), quads[keep], tone[keep])
+    for end in (0, -1):  # close the layer at the corners of the house
+        n = len(v)
+        strip = np.concatenate([np.c_[u[:, end], y[:, end], v[:, end]], np.c_[u[:, end], np.full(n, .06), v[:, end]]])
+        k = np.arange(n - 1)
+        mesh.add(strip, np.stack([k, k + 1, k + n + 1, k + n], -1), colour * .97)
 
 
 def frame(mesh, a, b, c, d, wide, out, tint):
@@ -320,15 +367,16 @@ def shop(p, a, b, c, d, stuff):
 
 streets = [LineString([(WEST, 0), (EAST, 0)]), LineString([(WEST, 0), (-57, -50)]), LineString([(EAST, 0), (EAST, 34)]), LineString([(EAST, 0), (70, 2)])]
 shapes = {i: Polygon(plots[i, :4, :2]) for i in rebuilt}
-SHOPS = {368: (1.6, 4.4, "linen"), 447: (8.2, 10.9, "madder")}  # plot: from, to, along the front
+SHOPS = {368: (1.6, 4.4, "linen"), 447: (8.2, 10.9, "madder"), 369: (6.4, 9.0, "madder"), 453: (3.0, 5.8, "linen")}  # plot: from, to, along the front
 UPPER = {i for i in rebuilt if i - 1 in shapes and plots[i, :, 2].min() > plots[i - 1, :, 2].max() - 1}
 
 
 def floor_at(x, y):
     """Street or yard level next to a house."""
-    return float(slope(x)) + .15 if WEST < x < EAST and abs(y) < HALF + .4 else float(ground(np.array([x]), np.array([y]))[0])
+    return float(slope(x)) + .15 if WEST < x < EAST and abs(y) < HALF + .4 else float(around(x, y))
 
 
+taken, marks = [], []  # parts of the fronts with a door or shop; places for the captions
 for i in rebuilt:
     quad, top = plots[i, :4, :2], plots[i, :, 2].max()
     colour = [np.array([.64, .555, .43]), np.array([.70, .625, .50]), np.array([.60, .49, .35])][rng.integers(3)] * rng.normal(1, .05)
@@ -343,14 +391,15 @@ for i in rebuilt:
         out = np.array([u[1], -u[0]])
         middle = (a + b) / 2
         gap = Point(middle + out * .8)
-        covered = any(j not in (i, i - 1, i + 1) and shapes[j].contains(gap) for j in rebuilt)
+        covered = any(j not in (i, i - 1, i + 1) and shapes[j].contains(gap) and plots[j, :, 2].max() > top - .6 for j in rebuilt)
         angle, at = math.atan2(u[1], u[0]), np.array([*a, 0.])
         low = bottom if i in UPPER else min(floor_at(*a), floor_at(*b)) - .4
-        reach = np.hypot(*(middle - EYE[:2]))
-        faces_eye = (EYE[:2] - middle) @ out > 0
+        reach = nearest(*(a + (b - a) * np.linspace(0, 1, 9)[:, None]).T).min()
+        faces_eye = ((EYES[:, :2] - middle) @ out > 0).any()
         p = {name: Mesh() for name in parts}
         if covered or not faces_eye or reach > 75:
-            p["plaster"].add([(0, 0, low - 2), (width, 0, low - 2), (width, 0, top - .02), (0, 0, top - .02)], [[0, 1, 2, 3]], colour * .9)
+            under = low if i in UPPER else low - 2  # not in the same plane as the storey below
+            p["plaster"].add([(0, 0, under), (width, 0, under), (width, 0, top - .02), (0, 0, top - .02)], [[0, 1, 2, 3]], colour * .9)
         else:
             on_street = min(s.distance(Point(middle)) for s in streets) < 6.5
             storeys = 1 if i in UPPER else max(1, round((top - .7 - low - .4) / 2.9))
@@ -391,10 +440,14 @@ for i in rebuilt:
             u_, v_, _, _, quads, keep = panel(width, low, top - .03, holes, 2)  # mortar between the stones
             p["stone"].add(np.stack([u_, 0 * u_ + .028, v_], -1), quads[keep], LIMESTONE * .72)
             if not dressed:
-                cell = .12 if DRAFT else .035 if reach < 12 else .06 if reach < 25 else .12
+                cell = .12 if DRAFT else .022 if reach < 9 else .06 if reach < 25 else .12
                 coat(p["plaster"], width, low, top - .03, holes, cell, colour, loss, int(i) + 5 * k, foot)
             for make, hole, extra in jobs:
                 make(p, *hole, extra)
+                if make is not window and abs(abs(middle[1]) - HALF) < .2:
+                    span = sorted((a + u * hole[0])[:1].tolist() + (a + u * hole[1])[:1].tolist())
+                    taken.append((np.sign(middle[1]), span[0] - .45, span[1] + .45))
+                    marks.append(dict(kind=make.__name__, at=[*(a + u * (hole[0] + hole[1]) / 2).tolist(), hole[2] + 1.2]))
                 x0, x1, c, d = hole[0], hole[1], hole[2] - .02, hole[3] + .02  # sides of the opening, clear of sill and lintel
                 p["stone"].add([(x0, -.01, c), (x0, .4, c), (x0, .4, d), (x0, -.01, d), (x1, -.01, c), (x1, .4, c), (x1, .4, d), (x1, -.01, d)],
                                [[0, 1, 2, 3], [4, 7, 6, 5], [3, 2, 6, 7], [0, 4, 5, 1]], LIMESTONE * .9)
@@ -420,10 +473,14 @@ print("houses rebuilt", len(rebuilt), f"{time.process_time() - began:.0f} s")
 # Narrow gaps between neighbours are walled up; open plots get a garden wall
 for x0, x1, side in ((-21.3, -20.9, 1), (-11.4, -11, 1), (0, .4, 1), (9.2, 9.6, 1), (21.4, 21.8, 1), (-18.2, -17.8, -1), (-3.6, -3.2, -1), (8, 8.4, -1), (19.5, 19.9, -1), (28.2, 28.6, -1)):
     z = float(slope(x0))
-    p = {"stone": Mesh()}
-    coursed(p["stone"], x1 - x0 + .2, z - 1, z + 3.1, [], .2, LIMESTONE * .8)
-    turned(parts["stone"], p["stone"], math.pi if side > 0 else 0, np.array([x1 + .1 if side > 0 else x0 - .1, side * (HALF + .11), 0]))
-    box(parts["stone"], x0 - .1, x1 + .1, *sorted((side * (HALF + .16), side * (HALF + .6))), z - 1, z + 3, LIMESTONE * .6)
+    p = {}
+    wide = x1 - x0 + .2
+    beside = [q[:, 2].max() for q in plots[rebuilt] if min(abs(q[:4, 0].max() - x0), abs(q[:4, 0].min() - x1)) < .15 and np.abs(q[:4, 1] - side * HALF).min() < .2]
+    high = min(beside, default=z + 3.4) - .25
+    p["plaster"] = Mesh()
+    coat(p["plaster"], wide, z - 1, high, [], .025 if not DRAFT else .06, np.array([.62, .54, .42]), 2.5, abs(int(x0 * 10)), np.array([z, z]))
+    turned(parts["plaster"], p["plaster"], math.pi if side > 0 else 0, np.array([x1 + .1 if side > 0 else x0 - .1, side * (HALF + .06), 0]))
+    box(parts["stone"], x0 - .1, x1 + .1, *sorted((side * (HALF + .10), side * (HALF + .6))), z - 1, high, LIMESTONE * .8)
 GARDENS = (((WEST - 6, HALF), (-32.9, HALF), 2.7), ((31.3, HALF), (43.4, HALF), 2.5), ((43.4, HALF), (43.4, 33), 2.4))
 for a, b, rise in GARDENS:
     a, b = np.array(a), np.array(b)
@@ -445,25 +502,39 @@ stone_jar = np.array([(.17, 0), (.20, .03), (.15, .08), (.13, .13), (.24, .24), 
 clay_jar = np.array([(.03, 0), (.10, .04), (.19, .16), (.225, .32), (.21, .47), (.13, .58), (.075, .63), (.07, .70), (.095, .735), (.09, .75), (.06, .74), (.055, .66), (0, .6)])
 
 
+def free(x, side, half):
+    """The place nearest to x where something of this width does not stand before a door or shop."""
+    spots = x + np.array(sorted(np.arange(-8, 8.01, .05), key=abs))
+    return float(next(v for v in spots if all(s != side or v + half < lo or v - half > hi for s, lo, hi in taken)))
+
+
 def stand(mesh, profile, x, side, k, tint, off=.32):
     lathe(mesh, (x, side * (HALF - off), float(slope(x)) + .15), profile * k, 40, tint * rng.normal(1, .06))
 
 
-for x, side, k in ((-3.7, 1, 1.0), (-4.6, 1, .82), (13.2, -1, 1.05), (-22.5, 1, 1), (24.6, 1, .95)):
+for x, side, k in ((-3.7, 1, 1.0), (-4.6, 1, .82), (13.2, -1, 1.05), (-22.5, 1, 1), (24.6, 1, .95), (-29, 1, 1.05), (34, -1, .9)):
+    x = free(x, side, .36 * k)
+    marks.append(dict(kind="jar", at=[x, side * (HALF - .32), float(slope(x)) + .6]))
     stand(parts["stone"], stone_jar, x, side, k, WHITE * .97)
-for x, side, k in ((6.35, 1, 1.0), (6.85, 1, .9), (6.6, 1, .72), (-9.5, -1, 1), (-10.05, -1, .85), (3.4, -1, 1), (17.6, 1, .95), (-15.2, 1, .9)):
+    taken.append((side, x - .33 * k, x + .33 * k))
+for x, side, k in ((6.35, 1, 1.0), (6.85, 1, .9), (6.6, 1, .72), (-9.5, -1, 1), (-10.05, -1, .85), (3.4, -1, 1), (17.6, 1, .95), (-15.2, 1, .9), (-24.5, -1, 1), (29, 1, 1), (29.5, 1, .8)):
+    x = free(x, side, .20 * k)
+    taken.append((side, x - .2 * k, x + .2 * k))
     stand(parts["clay"], clay_jar, x, side, k, np.array([.50, .285, .17]), rng.uniform(.27, .42))
     for turn in (0, math.pi):  # two handles
         t = np.linspace(0, math.pi, 10)
         r = (.075 + .10 * np.sin(t)) * k
         z = float(slope(x)) + .15 + (.50 + .17 * t / math.pi) * k
         tube(parts["clay"], np.c_[x + math.cos(turn) * r, np.full(10, side * (HALF - .34)), z], .014 * k, 7, np.array([.50, .285, .17]))
-for x, side, long in ((-7.6, 1, 1.7), (11, -1, 1.5), (-25, -1, 1.8)):  # stone benches
+for x, side, long in ((-7.6, 1, 1.7), (11, -1, 1.5), (-25, -1, 1.8), (24, -1, 1.6)):  # stone benches
+    x = free(x, side, long / 2)
+    taken.append((side, x - long / 2, x + long / 2))
     z, y = float(slope(x)) + .15, side * (HALF - .30)
     for end in (-1, 1):
         box(parts["stone"], x + end * long * .36 - .14, x + end * long * .36 + .14, y - .17, y + .17, z - .2, z + .36, LIMESTONE, .02)
     box(parts["stone"], x - long / 2, x + long / 2, y - .24, y + .24, z + .36, z + .48, WHITE * .95, .025)
-x, z = 5.6, float(slope(5.6)) + .15  # a ladder against the front opposite
+x = free(5.6, -1, .5)
+z = float(slope(x)) + .15  # a ladder against the front opposite
 for shift in (0, .42):
     tube(parts["grey_wood"], [(x + shift, -HALF + .75, z), (x + shift, -HALF + .42, z + 1.7), (x + shift, -HALF + .10, z + 3.4)], .032, 8)
 for t in np.linspace(.08, .94, 10):
@@ -488,17 +559,18 @@ for name, mat in (("stone", stone), ("plaster", plaster), ("wood", wood), ("grey
                   ("linen", linen), ("madder", madder), ("paving", paving), ("soil", soil)):
     if parts[name].count:
         parts[name].build(name.replace("_", "-"), mat, smooth=name in ("paving", "plaster", "clay", "linen", "madder"))
+bpy.data.objects["set-plaster"].data.set_sharp_from_angle(angle=math.radians(38))  # broken edges stay crisp
 
 # --- Plants ---------------------------------------------------------------------------------------
 for x, y, tall in ((-39.5, 8.5, 9.5), (37.5, 10, 8.5)):
     palm(x, y, float(ground(np.array([x]), np.array([y]))[0]), tall, wood, leaves)
 bushes = scans("searsia_burchellii", .8, (1.0, 1.05, .8)) + scans("searsia_lucida", .8, (.95, 1.0, .8))[:4]
-places = np.array([(-42, 6.6, 1.9), (-36, 6.4, 2.2), (-34.6, 7.6, 1.6), (33.5, 6.6, 2.2), (36, 7.4, 1.8), (40.5, 6.4, 2.3), (41.5, 13, 2.2), (39, 19, 2.4)])
+places = np.array([(-42, 7.6, 1.9), (-36, 7.9, 2.2), (-34.6, 8.4, 1.6), (33.5, 7.8, 2.2), (36, 7.9, 1.8), (39.5, 7.8, 2.2), (40.5, 13, 2.2), (39, 19, 2.4)])
 for k, (x, y, size) in enumerate(places):
     scatter(f"bush-{k}", bushes[k % len(bushes)], [[x, y, float(ground(np.array([x]), np.array([y]))[0])]], [size])
 tufts = [o for o in scans("grass_medium_01", .75, (1.3, 1.25, .8)) if "tiny" not in o.name]
-n = 230
-x, side = rng.uniform(-30, 36, n), rng.choice([-1, 1], n)
+n = 290
+x, side = rng.uniform(WEST, EAST, n), rng.choice([-1, 1], n)
 where = np.c_[x, side * np.where(rng.random(n) < .6, 4.36, 3.73), slope(x) + .02]
 where[np.abs(where[:, 1]) > 4, 2] += .13
 which = rng.integers(0, len(tufts), n)
@@ -506,8 +578,8 @@ for k, source in enumerate(tufts):
     scatter(f"tuft-{k}", source, where[which == k], rng.uniform(.7, 1.9, (which == k).sum()), sink=.02, tilt=.1)
 
 rocks = [o for a in ("boulder_01", "namaqualand_boulder_02", "namaqualand_boulder_03") for o in scans(a, .5, (1.25, 1.15, 1.0))]
-n = 1500  # grit and small stones, swept to the sides
-x, side = rng.uniform(-24, 28, n), rng.choice([-1, 1], n)
+n = 2400  # grit and small stones, swept to the sides
+x, side = rng.uniform(WEST, EAST, n), rng.choice([-1, 1], n)
 y = side * (3.70 - np.minimum(rng.exponential(.35, n), 3.4))
 grit = np.stack([x, y, tread_z[np.clip(np.searchsorted(tread_x, x) - 1, 0, None)]], -1)
 which = rng.integers(0, len(rocks), n)
@@ -523,7 +595,6 @@ sun.data.energy, sun.data.angle, sun.data.color = 5.2, math.radians(.53), (1, .9
 kit.photographed_sky("kloofendal_48d_partly_cloudy_puresky", azimuth, light=.62, backdrop=.50)
 camera = city.camera
 camera.data.type, camera.data.panorama_type, camera.data.clip_start, camera.data.clip_end = "PANO", "EQUIRECTANGULAR", .05, 9000
-camera.location = ORIGIN + EYE
 camera.rotation_euler = (math.pi / 2, 0, -math.pi / 2)  # the middle of the image looks down the street, to the east
 scene.render.resolution_x, scene.render.resolution_y = WIDTH, WIDTH // 2
 scene.cycles.samples, scene.cycles.max_bounces, scene.cycles.use_denoising = SAMPLES, 6, True
@@ -531,14 +602,19 @@ scene.cycles.transparent_max_bounces = 12
 scene.render.film_transparent = False
 scene.view_settings.view_transform, scene.view_settings.look, scene.view_settings.exposure = "AgX", "AgX - Medium High Contrast", 0
 scene.render.image_settings.color_mode = "RGB"
-scene.render.filepath = str(city.texture.parent / "scene.png")
-started = time.time()
-bpy.ops.render.render(write_still=True)
-print(f"image rendered in {time.time() - started:.0f} s", flush=True)
-
-image = np.asarray(Image.open(scene.render.filepath).convert("RGB")).astype(np.float32) / 255
-away, solid = kit.distance(3000)
-haze = (1 - np.exp(-np.clip(away * 3000 - 60, 0, None) / 2600)) * solid
-image += (np.array([.62, .68, .76], np.float32) - image) * haze[..., None].astype(np.float32)
-Image.fromarray((np.clip(image, 0, 1) * 255).astype("uint8")).save(OUT, quality=88)
-print(OUT, OUT.stat().st_size)
+names = [n for n in range(1, 8) if n in ONLY]
+for n in names:
+    camera.location = ORIGIN + EYES[n - 1]
+    scene.render.filepath = str(city.texture.parent / f"scene-{n}.png")
+    started = time.time()
+    bpy.ops.render.render(write_still=True)
+    print(f"point {n} rendered in {time.time() - started:.0f} s", flush=True)
+for n in names:  # after all the images, because this takes the sky away
+    camera.location = ORIGIN + EYES[n - 1]
+    image = np.asarray(Image.open(city.texture.parent / f"scene-{n}.png").convert("RGB")).astype(np.float32) / 255
+    away, solid = kit.distance(3000)
+    haze = (1 - np.exp(-np.clip(away * 3000 - 60, 0, None) / 2600)) * solid
+    image += (np.array([.62, .68, .76], np.float32) - image) * haze[..., None].astype(np.float32)
+    Image.fromarray((np.clip(image, 0, 1) * 255).astype("uint8")).save(OUT / f"point-{n}.jpg", quality=90)
+(OUT / "points.json").write_text(json.dumps(dict(eyes=EYES.round(2).tolist(), marks=[dict(m, at=np.round(m["at"], 2).tolist()) for m in marks])))
+print("DONE", OUT)
