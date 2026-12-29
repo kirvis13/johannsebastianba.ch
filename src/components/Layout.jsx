@@ -56,6 +56,8 @@ const Layout = ({ currentChapter }) => {
                     <div className="relative">
                         <button
                             onClick={() => setLangOpen(o => !o)}
+                            aria-label={t('ui.choose_language')}
+                            aria-expanded={langOpen}
                             className="flex items-center space-x-1.5 text-sm uppercase tracking-wider hover:text-mp-gold transition-colors"
                         >
                             <Globe size={16} />
@@ -106,7 +108,7 @@ const Layout = ({ currentChapter }) => {
             )}
 
             {/* Mobile nav drawer — slides from left */}
-            <div className={`fixed top-0 left-0 h-full w-72 bg-mp-darker border-r border-white/10 z-50 transform transition-transform duration-300 ease-in-out ${isMobileNavOpen ? 'translate-x-0' : '-translate-x-full'}`}>
+            <div inert={!isMobileNavOpen} className={`fixed top-0 left-0 h-full w-72 bg-mp-darker border-r border-white/10 z-50 transform transition-transform duration-300 ease-in-out ${isMobileNavOpen ? 'translate-x-0' : '-translate-x-full'}`}>
                 <div className="flex flex-col h-full">
                     <div className="h-16 border-b border-white/10 flex items-center justify-between px-6">
                         <span className="text-mp-gold font-serif tracking-wide">{t('title')}</span>

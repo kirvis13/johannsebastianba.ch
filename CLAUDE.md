@@ -9,10 +9,12 @@ npm run dev        # Local dev server at http://localhost:5173
 npm run build      # Production build → dist/ + puppeteer prerender of all routes
 npm run prerender  # Prerender only (requires an existing dist/; set PUPPETEER_EXECUTABLE_PATH if no downloaded Chrome)
 npm run lint       # ESLint
+npm test           # Data checks + browser tests (needs a finished `npm run build`)
+npm run test:data  # Data checks only, no build needed
 npm run preview    # Preview production build locally
 ```
 
-CI (`.github/workflows/ci.yml`) runs `npm run lint` and `npx vite build` on every PR.
+CI (`.github/workflows/ci.yml`) runs lint, the full build including prerender, and the tests on every PR.
 
 ## Tech Stack
 
@@ -24,16 +26,17 @@ CI (`.github/workflows/ci.yml`) runs `npm run lint` and `npx vite build` on ever
 - **react-helmet-async** (SEO/meta tags)
 - **YouTube Embed API** via `react-youtube` + custom sync wrapper
 - **Vercel** (deployment; `@vercel/analytics` + `@vercel/speed-insights` are installed)
-- **puppeteer** (devDependency; `scripts/prerender.js` renders every route to static HTML after `vite build`, then regenerates `sitemap.xml`)
+- **puppeteer** (devDependency; `scripts/prerender.js` renders every route plus `404.html` to static HTML after `vite build`, then regenerates `sitemap.xml`; the build fails if any route fails)
 
-No test suite is configured. Data files are fetched with native `fetch` (no HTTP client dependency).
+Tests use Node's built-in runner (`node --test`) and puppeteer with a fake YouTube player. Data files are fetched with native `fetch` (no HTTP client dependency).
 
 ## Project Structure
 
 ```
 src/
 ├── App.jsx                  # Root: router + providers
-├── main.jsx                 # Entry point (hydrateRoot when prerendered HTML exists)
+├── main.jsx                 # Entry point (preloads the route, then replaces the prerendered HTML)
+├── preload.js               # Loads code + data of the current URL before first render
 ├── translations/
 │   ├── index.js             # Re-exports { translations } combining all languages
 │   ├── en.js                # English UI text
@@ -44,7 +47,8 @@ src/
 │   └── LanguageContext.jsx  # Language state + t() function (persists choice to localStorage)
 ├── config/
 │   ├── project.js           # Route definitions + nav labels + SITE_URL
-│   └── componentMap.js      # Lazy-loaded page components
+│   ├── componentMap.js      # Lazy-loaded page components
+│   └── lazyPage.js          # React.lazy with preload()
 ├── data/
 │   └── glossary.js          # Musical term definitions (EN, NL)
 ├── components/              # Reusable UI components
@@ -55,6 +59,7 @@ src/
 │   ├── MiniPlayer.jsx       # Fragment player used on DiscoverPage
 │   ├── Layout.jsx
 │   ├── SEO.jsx
+│   ├── LoadError.jsx        # Error message with retry button
 │   └── SourceModal.jsx
 ├── pages/
 │   ├── HomePageV4.jsx
@@ -63,20 +68,29 @@ src/
 │   ├── StoryTimeline.jsx    # Passion story timeline
 │   ├── ConcertPage.jsx      # Distraction-free mode
 │   ├── AboutPage.jsx        # About Bach
-│   └── AboutProjectPage.jsx # Colophon
+│   ├── AboutProjectPage.jsx # Colophon
+│   └── NotFoundPage.jsx     # 404 (also prerendered to 404.html)
 └── utils/
     ├── textFormatter.jsx    # Markdown-like text rendering (**bold**, *italic*)
+    ├── chapterData.js       # Cached loading of index.json and details
+    ├── useChapterDetails.js # Hook: texts for one chapter, with error + retry
+    ├── playbackPosition.js  # Remembers the video position per browser tab
     ├── parseLyrics.js       # Splits lyrics into { speaker, content } segments
     └── slugify.js           # titleToSlug — single source of truth, also used by scripts/prerender.js
 
+tests/                       # data.test.js + app.test.js (browser)
+
+assets-src/                  # Source artwork, not served
+
 scripts/
+├── lib/                     # Browser launch + static server, shared with tests/
 ├── prerender.js             # Post-build static HTML prerender + sitemap generation
 └── compare-translations.js  # One-off EN-lyrics comparison against scripts/fb-reference.txt
 
 public/
 ├── data/
 │   ├── index.json           # Index of all chapters (metadata + timestamps)
-│   └── details/             # 81 JSON files (part_01.json … part_80.json)
+│   └── details/             # 80 JSON files (part_01.json … part_80.json)
 ├── images/                  # WebP optimized assets
 └── videos/                  # hero.mp4 homepage background
 ```
@@ -95,9 +109,9 @@ public/
 
 | Code | Language | Coverage |
 |------|----------|----------|
-| `en` | English  | Full (UI + content) |
+| `en` | English  | Full UI; `modern` missing in 12 chapters, trivia in 25 |
 | `nl` | Dutch    | Full (UI + content) |
-| `fr` | French   | Full (UI + content) |
+| `fr` | French   | Full UI; content has lyrics only (interpretation, modern and trivia fall back to Dutch or are hidden) |
 | `de` | German   | Partial UI file; content has original lyrics only. Not selectable in the UI. |
 
 ### Where text lives
@@ -166,7 +180,7 @@ Each route has a `label: { en, nl, fr, ... }` object — add new languages here 
 To add a language (e.g. Spanish `es`):
 
 1. **`src/translations/es.js`** — create new file with `export default { ... }` (~225 lines), then import it in `src/translations/index.js`
-2. **`public/data/details/part_*.json`** — add `"es"` block to `content` in all 81 files (~38,000 words; scriptable)
+2. **`public/data/details/part_*.json`** — add `"es"` block to `content` in all 80 files (~38,000 words; scriptable)
 3. **`public/data/index.json`** — add `es` to each `scene_label` object (~400 words)
 4. **`src/data/glossary.js`** — add `es` to each term (~100 words)
 5. **`src/config/project.js`** — add `es` label to each route
@@ -187,6 +201,9 @@ Total translatable content: ~43,500 words. LLM translation is suitable for all c
 
 - No global CSS framework config — Tailwind 4 uses `@import "tailwindcss"` directly in CSS
 - Lazy loading via `React.lazy()` + `componentMap.js` (import pages through the map — a direct static import defeats code splitting)
+- The prerendered HTML is a browser snapshot, not React server markup: never use `hydrateRoot` on it
+- `nba_no` follows the Neue Bach-Ausgabe; one number can cover two chapters. Part 2 starts at NBA 30
+- Caching rules and the `/play` redirect live in `vercel.json`
 - SEO handled per-page via `<SEO />` component (react-helmet-async)
 - Video sync driven by YouTube player timestamps matched against `index.json` `start` values; chapter URLs auto-advance while playing
 - Chapter URLs use `titleToSlug` from `src/utils/slugify.js` — prerender and app must stay in sync, so never duplicate this function

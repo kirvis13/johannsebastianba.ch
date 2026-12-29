@@ -2,7 +2,10 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { ChevronLeft, ChevronRight, Menu, X, ArrowLeft } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import SEO from '../components/SEO';
+import LoadError from '../components/LoadError';
 import { parseLyrics } from '../utils/parseLyrics';
+import { loadDetails } from '../utils/chapterData';
+import { useChapterDetails } from '../utils/useChapterDetails';
 
 const TriviaSection = ({ trivia, t }) => {
     const [isOpen, setIsOpen] = useState(false);
@@ -40,13 +43,10 @@ const TriviaSection = ({ trivia, t }) => {
 
 const ConcertPage = ({ chapters, currentChapter, setCurrentChapter }) => {
     const { t, language, toggleLanguage } = useLanguage();
-    const [details, setDetails] = useState(null);
+    const { details, failed, retry } = useChapterDetails(currentChapter?.id);
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [activeTab, setActiveTab] = useState('de'); // 'de' or 'nl' (or 'en')
     const scrollRef = useRef(null);
-
-    // Cache for loaded details to enable instant navigation
-    const detailsCache = useRef({});
 
     // --- Wake Lock ---
     useEffect(() => {
@@ -81,59 +81,19 @@ const ConcertPage = ({ chapters, currentChapter, setCurrentChapter }) => {
         };
     }, []);
 
-    // --- Data Loading & Caching ---
-    const fetchChapterDetails = async (chapterId) => {
-        if (detailsCache.current[chapterId]) {
-            return detailsCache.current[chapterId];
-        }
-        try {
-            const response = await fetch(`/data/details/${chapterId}.json`);
-            const data = await response.json();
-            detailsCache.current[chapterId] = data;
-            return data;
-        } catch (error) {
-            console.error(`Error loading details for ${chapterId}:`, error);
-            return null;
-        }
-    };
-
+    // Start at the top of every chapter
     useEffect(() => {
-        let cancelled = false;
-        if (currentChapter) {
-            // 1. Load current chapter
-            if (detailsCache.current[currentChapter.id]) {
-                setDetails(detailsCache.current[currentChapter.id]);
-                if (scrollRef.current) scrollRef.current.scrollTop = 0;
-            } else {
-                setDetails(null); // Only clear if we don't have it cached
-                fetchChapterDetails(currentChapter.id).then(data => {
-                    if (data && !cancelled) { // Ignore answers for a chapter we already left
-                        setDetails(data);
-                        if (scrollRef.current) scrollRef.current.scrollTop = 0;
-                    }
-                });
-            }
+        if (scrollRef.current) scrollRef.current.scrollTop = 0;
+    }, [currentChapter]);
 
-            // 2. Pre-fetch neighbors (Next and Previous)
-            const currentIndex = chapters.findIndex(c => c.id === currentChapter.id);
-            if (currentIndex !== -1) {
-                const nextChapter = chapters[currentIndex + 1];
-                const prevChapter = chapters[currentIndex - 1];
-
-                if (nextChapter && !detailsCache.current[nextChapter.id]) {
-                    fetchChapterDetails(nextChapter.id);
-                }
-                if (prevChapter && !detailsCache.current[prevChapter.id]) {
-                    fetchChapterDetails(prevChapter.id);
-                }
-            }
-
-        } else if (chapters.length > 0 && !currentChapter) {
-            // Initialize with first chapter if none selected
-            setCurrentChapter(chapters[0]);
-        }
-        return () => { cancelled = true; };
-    }, [currentChapter, chapters, setCurrentChapter]);
+    // Pre-fetch neighbours, so previous/next is instant
+    useEffect(() => {
+        const index = chapters.findIndex(c => c.id === currentChapter?.id);
+        if (index === -1) return;
+        [chapters[index + 1], chapters[index - 1]].forEach(neighbour => {
+            if (neighbour) loadDetails(neighbour.id).catch(() => { /* retried when opened */ });
+        });
+    }, [currentChapter, chapters]);
 
     // --- Navigation ---
     const handlePrev = () => {
@@ -271,6 +231,7 @@ const ConcertPage = ({ chapters, currentChapter, setCurrentChapter }) => {
             {/* Main Content - Scrollable */}
             <div ref={scrollRef} className="flex-1 overflow-y-auto p-6 scroll-smooth">
                 <div className="max-w-6xl mx-auto h-full">
+                    {failed && <LoadError onRetry={retry} />}
                     {/* Portrait View (Tabs content) */}
                     <div className="landscape:hidden pb-24">
                         {activeTab === 'de' ? (

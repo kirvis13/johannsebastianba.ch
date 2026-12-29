@@ -8,6 +8,8 @@ import DetailsPanel from '../components/DetailsPanel';
 import InterpretationPanel from '../components/InterpretationPanel';
 import { useLanguage } from '../context/LanguageContext';
 import SEO from '../components/SEO';
+import NotFoundPage from './NotFoundPage';
+import { useChapterDetails } from '../utils/useChapterDetails';
 
 const getTypeColor = (type) => {
     const key = type?.toLowerCase() || '';
@@ -21,7 +23,7 @@ const PlayerPage = ({ chapters, currentChapter, setCurrentChapter, videoPlayerRe
     const { language, t } = useLanguage();
     const { chapterSlug } = useParams();
     const navigate = useNavigate();
-    const [loadedDetails, setLoadedDetails] = useState(null); // { id, data }
+    const { details, failed, retry } = useChapterDetails(currentChapter?.id);
     const lastSyncedSlug = useRef(null);
     const [videoUrl] = useState("https://www.youtube.com/watch?v=ZwVW1ttVhuQ");
     const [currentTime, setCurrentTime] = useState(0);
@@ -59,23 +61,6 @@ const PlayerPage = ({ chapters, currentChapter, setCurrentChapter, videoPlayerRe
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [chapterSlug, chapters]);
-
-    // Fetch details when chapter changes
-    useEffect(() => {
-        if (!currentChapter) return;
-        const { id } = currentChapter;
-        const controller = new AbortController();
-        fetch(`/data/details/${id}.json`, { signal: controller.signal })
-            .then(response => response.json())
-            .then(data => setLoadedDetails({ id, data }))
-            .catch(error => {
-                if (error.name !== 'AbortError') console.error(`Error loading details for ${id}:`, error);
-            });
-        return () => controller.abort();
-    }, [currentChapter]);
-
-    // Never pair a chapter with the texts of another one
-    const details = loadedDetails?.id === currentChapter?.id ? loadedDetails?.data : null;
 
     const handleTimeUpdate = useCallback((time) => {
         setCurrentTime(time);
@@ -165,6 +150,8 @@ const PlayerPage = ({ chapters, currentChapter, setCurrentChapter, videoPlayerRe
                     chapters={chapters}
                     currentChapter={currentChapter}
                     details={details}
+                    loadFailed={failed}
+                    onRetry={retry}
                     currentTime={currentTime}
                     onPrevClick={handlePrevChapter}
                     onNextClick={handleNextChapter}
@@ -181,7 +168,7 @@ const PlayerPage = ({ chapters, currentChapter, setCurrentChapter, videoPlayerRe
                 />
             )}
 
-            <div className={`fixed top-0 right-0 h-full w-80 bg-mp-darker border-l border-white/10 z-50 transform transition-transform duration-300 ease-in-out ${isDrawerOpen ? 'translate-x-0' : 'translate-x-full'}`}>
+            <div inert={!isDrawerOpen} className={`fixed top-0 right-0 h-full w-80 bg-mp-darker border-l border-white/10 z-50 transform transition-transform duration-300 ease-in-out ${isDrawerOpen ? 'translate-x-0' : 'translate-x-full'}`}>
                 <div className="flex flex-col h-full">
                     {/* Drawer header + search */}
                     <div className="p-4 border-b border-white/10 flex-shrink-0">
@@ -254,4 +241,11 @@ const PlayerPage = ({ chapters, currentChapter, setCurrentChapter, videoPlayerRe
     );
 };
 
-export default PlayerPage;
+const PlayerRoute = (props) => {
+    const { chapterSlug } = useParams();
+    const { chapters } = props;
+    const isUnknown = chapters.length > 0 && !chapters.some(c => titleToSlug(c.title) === chapterSlug);
+    return isUnknown ? <NotFoundPage /> : <PlayerPage {...props} />;
+};
+
+export default PlayerRoute;

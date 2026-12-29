@@ -62,9 +62,9 @@ const PlayerHeader = ({ currentChapter, details, onSourceClick, onPrevClick, onN
             )}
 
             {/* Main Title */}
-            <h2 className="text-3xl font-serif text-mp-gold mb-4 tracking-wide font-light">
+            <h1 className="text-3xl font-serif text-mp-gold mb-4 tracking-wide font-light">
                 {currentChapter?.title || details?.title || "Matthäus-Passion"}
-            </h2>
+            </h1>
 
             {/* Metadata Row */}
             <div className="flex flex-wrap items-center gap-4 md:gap-6 text-sm">

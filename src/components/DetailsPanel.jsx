@@ -3,6 +3,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { Music, BookOpen, Lightbulb } from 'lucide-react';
 import SourceModal from './SourceModal';
 import PlayerHeader from './PlayerHeader';
+import LoadError from './LoadError';
 import { parseLyrics } from '../utils/parseLyrics';
 
 // --- Sub-components (could be separate files, kept here for simplicity/context) ---
@@ -99,7 +100,7 @@ const ChoraleTracker = ({ meta, t }) => {
 };
 
 
-const DetailsPanel = ({ currentChapter, details, currentTime, onPrevClick, onNextClick, onOpenChapters }) => {
+const DetailsPanel = ({ currentChapter, details, loadFailed, onRetry, currentTime, onPrevClick, onNextClick, onOpenChapters }) => {
     const scrollRef = useRef(null);
     const { language, t } = useLanguage();
     const [showSourceModal, setShowSourceModal] = useState(false);
@@ -351,6 +352,8 @@ const DetailsPanel = ({ currentChapter, details, currentTime, onPrevClick, onNex
                             <ChoraleTracker meta={details.meta} t={t} />
 
                         </div>
+                    ) : loadFailed ? (
+                        <LoadError onRetry={onRetry} />
                     ) : (
                         <div className="flex justify-center py-20">
                             <div className="animate-pulse text-mp-gold/50">{t('loading')}</div>

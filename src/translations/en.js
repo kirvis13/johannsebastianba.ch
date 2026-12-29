@@ -25,7 +25,18 @@ export default {
     select_chapter: "Select a chapter from the menu or start the video.",
     about_title: "About J.S. Bach & The Passion",
     about_content: "The St Matthew Passion (German: Matthäus-Passion), BWV 244, is a Passion oratorio written by Johann Sebastian Bach in 1727 for solo voices, double choir and double orchestra, with libretto by Picander. It sets the 26th and 27th chapters of the Gospel of Matthew (in the Luther Bible) to music, with interspersed chorales and arias. It is widely regarded as one of the masterpieces of classical sacred music.",
+    not_found: {
+        title: "Page not found",
+        text: "This page does not exist or has moved.",
+        home: "Go to the homepage",
+        start: "Start with part 1",
+    },
     ui: {
+        load_error: "Something went wrong while loading. Check your connection and try again.",
+        retry: "Try again",
+        play: "Play",
+        pause: "Pause",
+        choose_language: "Choose language",
         chapters: "Chapters",
         search_chapters: "Search chapters…",
         result: "result",

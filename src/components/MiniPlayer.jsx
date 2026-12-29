@@ -1,8 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import YouTube from 'react-youtube';
-import { X, Play, Pause, ExternalLink } from 'lucide-react';
+import { X, Play, Pause } from 'lucide-react';
+import { useLanguage } from '../context/LanguageContext';
 
 const MiniPlayer = ({ isOpen, onClose, start, end, title, videoId = "ZwVW1ttVhuQ", playTrigger }) => {
+    const { t } = useLanguage();
     const playerRef = useRef(null);
     const [playing, setPlaying] = useState(false);
     const [progress, setProgress] = useState(0);
@@ -139,6 +141,7 @@ const MiniPlayer = ({ isOpen, onClose, start, end, title, videoId = "ZwVW1ttVhuQ
                 {/* Play/Pause Button */}
                 <button
                     onClick={togglePlay}
+                    aria-label={t(playing ? 'ui.pause' : 'ui.play')}
                     className="w-10 h-10 flex items-center justify-center rounded-full bg-amber-500 hover:bg-amber-400 text-neutral-900 transition-colors shrink-0"
                 >
                     {playing ? <Pause size={20} fill="currentColor" /> : <Play size={20} fill="currentColor" className="ml-0.5" />}
@@ -165,6 +168,7 @@ const MiniPlayer = ({ isOpen, onClose, start, end, title, videoId = "ZwVW1ttVhuQ
                 {/* Close Button */}
                 <button
                     onClick={onClose}
+                    aria-label={t('ui.close')}
                     className="p-2 text-neutral-500 hover:text-neutral-300 transition-colors"
                 >
                     <X size={20} />

@@ -25,7 +25,18 @@ export default {
     select_chapter: "Sélectionnez un chapitre dans le menu ou lancez la vidéo.",
     about_title: "À propos de J.S. Bach & la Passion",
     about_content: "La Passion selon saint Matthieu (allemand : Matthäus-Passion), BWV 244, est un oratorio de la Passion composé par Johann Sebastian Bach en 1727 pour voix solistes, double chœur et double orchestre, avec un livret de Picander. L'œuvre met en musique les chapitres 26 et 27 de l'Évangile selon Matthieu (dans la Bible de Luther), entrecoupés de chorals et d'arias. Elle est universellement considérée comme l'un des chefs-d'œuvre de la musique sacrée classique.",
+    not_found: {
+        title: "Page introuvable",
+        text: "Cette page n'existe pas ou a été déplacée.",
+        home: "Aller à l'accueil",
+        start: "Commencer par la première partie",
+    },
     ui: {
+        load_error: "Le chargement a échoué. Vérifiez votre connexion et réessayez.",
+        retry: "Réessayer",
+        play: "Lecture",
+        pause: "Pause",
+        choose_language: "Choisir la langue",
         chapters: "Chapitres",
         search_chapters: "Rechercher un chapitre…",
         result: "résultat",

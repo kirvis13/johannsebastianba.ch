@@ -25,7 +25,18 @@ export default {
     select_chapter: "Selecteer een hoofdstuk uit het menu of start de video.",
     about_title: "Over J.S. Bach & De Matthäus",
     about_content: "De Matthäus-Passion (BWV 244) is een oratorium van Johann Sebastian Bach, gecomponeerd in 1727 voor solostemmen, dubbelkoor en dubbelorkest. De tekst is geschreven door Picander. Het werk zet de hoofdstukken 26 en 27 van het Evangelie volgens Mattheüs op muziek, afgewisseld met koralen en aria's. Het wordt algemeen beschouwd als een van de grootste meesterwerken uit de klassieke gewijde muziek.",
+    not_found: {
+        title: "Pagina niet gevonden",
+        text: "Deze pagina bestaat niet of is verplaatst.",
+        home: "Naar de homepage",
+        start: "Begin bij deel 1",
+    },
     ui: {
+        load_error: "Het laden is mislukt. Controleer je verbinding en probeer het opnieuw.",
+        retry: "Opnieuw proberen",
+        play: "Afspelen",
+        pause: "Pauzeren",
+        choose_language: "Taal kiezen",
         chapters: "Hoofdstukken",
         search_chapters: "Zoek hoofdstukken…",
         result: "resultaat",
