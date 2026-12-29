@@ -4,17 +4,18 @@ Trial, not shown on the site. The street is an assumption: no street has been ex
 come from cityPlan.json, its slope from the survey of 1865, the plots and heights of the houses from render-map.py.
 Doors, windows, plaster, shops and everything on the street are an artist's impression, after finds elsewhere in
 Jerusalem: the low steps follow the excavated stepped street, the stone jars the houses of the Upper City. The
-shops are shut and there are no figures. The sagging walls, straw, sacks, baskets, firewood and washing are invented too.
+shops are shut and the street is empty unless --people is given. The sagging walls, straw, sacks, baskets, firewood and washing are invented too.
 Late morning at the start of April.
 
 Scanned surfaces, plants and the photographed sky come from Poly Haven (polyhaven.com, CC0) and are downloaded once.
 
 Usage: pip install bpy rasterio scipy pillow shapely
-       python3 scripts/render-street.py OUTPUT_FOLDER [--draft] [--gpu] [--only=1,4] [--walk=0,12]
+       python3 scripts/render-street.py OUTPUT_FOLDER [--draft] [--gpu] [--only=1,4] [--walk=0,12] [--people=FOLDER]
 
 Writes point-1.jpg (nearest to Pilate) to point-7.jpg and points.json, with the places of the viewpoints and objects.
 With --walk it writes the frames of a 360 degree video instead: a walk between two places in metres along the street,
 at 1.2 m/s and 24 frames a second (walk-0001.jpg and on). --only then picks frames.
+With --people the bystanders made by figures.py stand along the street.
 """
 import importlib
 import json
@@ -41,6 +42,7 @@ OUT = Path(next(a for a in sys.argv[1:] if not a.startswith("-")))
 OUT.mkdir(parents=True, exist_ok=True)
 ONLY = [int(n) for a in sys.argv if a.startswith("--only=") for n in a[7:].split(",")] or range(1, 8)
 WALK = next(([float(v) for v in a[7:].split(",")] for a in sys.argv if a.startswith("--walk=")), None)
+PEOPLE = next((Path(a[9:]) for a in sys.argv if a.startswith("--people=")), None)  # folder written by figures.py
 WIDTH, SAMPLES = (2048, 12) if DRAFT else (4096, 64) if WALK else (6144, 72)
 scene = city.scene
 # Local axes in metres: x runs down the street to the east, y = 0 in the middle, z = 0 near the eye point
@@ -567,9 +569,11 @@ for x, side, k in ((6.35, 1, 1.0), (6.85, 1, .9), (6.6, 1, .72), (-9.5, -1, 1), 
         r = (.075 + .10 * np.sin(t)) * k
         z = float(slope(x)) + .15 + (.50 + .17 * t / math.pi) * k
         tube(parts["clay"], np.c_[x + math.cos(turn) * r, np.full(10, side * (HALF - .34)), z], .014 * k, 7, np.array([.50, .285, .17]))
+benches = []
 for x, side, long in ((-7.6, 1, 1.7), (11, -1, 1.5), (-25, -1, 1.8), (24, -1, 1.6)):  # stone benches
     x = free(x, side, long / 2)
     taken.append((side, x - long / 2, x + long / 2))
+    benches.append((x, side))
     z, y = float(slope(x)) + .15, side * (HALF - .30)
     for end in (-1, 1):
         box(parts["stone"], x + end * long * .36 - .14, x + end * long * .36 + .14, y - .17, y + .17, z - .2, z + .36, LIMESTONE, .02)
@@ -789,6 +793,37 @@ crumbs = np.c_[x, side * (4.36 - np.minimum(life.exponential(.10, n), .55)), slo
 which = life.integers(0, len(rocks), n)
 for k, source in enumerate(rocks):
     scatter(f"crumbs-{k}", source, crumbs[which == k], np.clip(life.lognormal(-3.9, .55, (which == k).sum()), .008, .07) / max(source.dimensions), tilt=.4)
+
+# --- Bystanders -----------------------------------------------------------------------------------
+if PEOPLE:
+    figures = importlib.import_module("figures")
+    figures.materials()
+    cast = {f.stem: dict(np.load(f)) for f in sorted(PEOPLE.glob("*.npz"))}
+    UNDYED, SAND_, GREY, RUST = (.50, .42, .30), (.42, .32, .20), (.27, .23, .19), (.27, .125, .065)
+    DARK, INDIGO, OLIVE, WALNUT = (.13, .088, .058), (.085, .115, .165), (.20, .185, .10), (.20, .125, .075)
+    MADDER, BLEACHED = (.20, .045, .035), (.66, .60, .49)
+
+    def bystander(who, x, y, heading, **look):
+        """heading: 0 looks south across the street, 90 down the street, -90 towards the viewer who comes down it."""
+        z = float(slope(x)) + .15 if abs(y) > 3.74 else tread_z[np.clip(np.searchsorted(tread_x, x) - 1, 0, None)]
+        close = nearest(x, y) < 9
+        figures.stand(f"{who}-{len(marks)}", cast[who], ORIGIN + (x, y, z - .004), heading, worn, seed=len(marks), dense=1. if close else .25, **look)
+        marks.append(dict(kind="bystander", at=[x, y, z + 1.6]))
+
+    bench = next(b for b in benches if b[1] < 0 and 5 < b[0] < 16)
+    old = cast["elder"]
+    bystander("elder", bench[0] + .15, -(HALF - .20) + float(old["seat"]), 180, tunic=UNDYED, over=GREY, hair=(.36, .33, .29), tone=(.64, .56, .50))
+    bystander("watcher", 13.6, -2.75, -110, tunic=BLEACHED, stripe=MADDER, over=WALNUT)
+    bystander("woman", 9.3, 3.05, -40, tunic=RUST, over=UNDYED, tone=(.76, .66, .58))
+    bystander("mother", 10.15, 3.2, -58, tunic=INDIGO, over=SAND_, tone=(.70, .60, .52))
+    bystander("worker", 17.4, 2.7, -75, tunic=UNDYED, tone=(.64, .53, .45))
+    bystander("talker", 20.2, -2.3, 20, tunic=BLEACHED, stripe=INDIGO, over=OLIVE)
+    bystander("watcher", 21.3, -1.75, -95, tunic=RUST, over=INDIGO, mirror=True)
+    for who, x, y, heading, look in (("mother", 26.5, 2.9, -80, dict(tunic=WALNUT, over=BLEACHED, mirror=True)), ("talker", 27.6, 2.4, -120, dict(tunic=SAND_, over=GREY)),
+                                     ("woman", 31.5, -2.8, -60, dict(tunic=OLIVE, over=RUST)), ("worker", 33, -2.2, -90, dict(tunic=UNDYED, mirror=True)),
+                                     ("watcher", 36, 2.2, -80, dict(tunic=BLEACHED, over=RUST)), ("watcher", -9.5, -2.6, 75, dict(tunic=SAND_, stripe=DARK, over=GREY, mirror=True)),
+                                     ("woman", -12, 2.9, 60, dict(tunic=GREY, over=SAND_, mirror=True))):
+        bystander(who, x, y, heading, **look)
 
 # --- Late morning light and camera ------------------------------------------------------------------
 azimuth, altitude = math.radians(130), math.radians(46)
