@@ -15,6 +15,6 @@ export const SCENE_VIEWS = {
     },
     golgotha: {
         image: '/images/map/scene-golgotha.webp',
-        labels: { golgotha: [1035, 318], wall: [195, 622], towers: [1457, 455] },
+        labels: { golgotha: [1035, 318], wall: [195, 590], towers: [1548, 405] },
     },
 };
