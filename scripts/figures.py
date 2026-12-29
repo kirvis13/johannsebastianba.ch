@@ -110,6 +110,9 @@ def heads(v):
     return {b: v[JOINTS[d["head"]["cube_name"]]].mean(0) for b, d in RIG.items() if d["head"].get("cube_name") in JOINTS}
 
 
+CURL = dict(index=15, middle=20, ring=25, pinky=28)  # degrees per joint
+
+
 def bend(v, pose, share=1.):
     """Bones turn around their joint, along the axes of the world and on top of what their parent does."""
     at, linear, moved = heads(v), {}, {}
@@ -125,6 +128,9 @@ def bend(v, pose, share=1.):
             before, start = np.eye(3), here
         spec = pose.get(bone, (0, 0, 0))
         linear[bone] = turn(*(np.array(spec) * share)) @ before
+        finger = bone.split("_")[0]
+        if finger in CURL:  # relaxed fingers, more towards the little finger, along the hand itself
+            linear[bone] = before @ turn(y=CURL[finger] * (1 if bone.endswith("_l") else -1) * share)
         moved[bone] = start
 
     out, total = np.zeros_like(v), np.zeros(len(v))

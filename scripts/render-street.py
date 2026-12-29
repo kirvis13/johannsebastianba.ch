@@ -814,8 +814,8 @@ if PEOPLE:
     old = cast["elder"]
     bystander("elder", bench[0] + .15, -(HALF - .20) + float(old["seat"]), 180, tunic=UNDYED, over=GREY, hair=(.36, .33, .29), tone=(.64, .56, .50))
     bystander("watcher", 13.6, -2.75, -110, tunic=BLEACHED, stripe=MADDER, over=WALNUT)
-    bystander("woman", 9.3, 3.05, -40, tunic=RUST, over=UNDYED, tone=(.76, .66, .58))
-    bystander("mother", 10.15, 3.2, -58, tunic=INDIGO, over=SAND_, tone=(.70, .60, .52))
+    bystander("woman", 8.9, 3.0, 62, tunic=RUST, over=UNDYED, tone=(.76, .66, .58))
+    bystander("mother", 10.3, 3.1, -72, tunic=INDIGO, over=SAND_, tone=(.70, .60, .52))
     bystander("worker", 17.4, 2.7, -75, tunic=UNDYED, tone=(.64, .53, .45))
     bystander("talker", 20.2, -2.3, 20, tunic=BLEACHED, stripe=INDIGO, over=OLIVE)
     bystander("watcher", 21.3, -1.75, -95, tunic=RUST, over=INDIGO, mirror=True)
