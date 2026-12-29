@@ -58,10 +58,10 @@ test('all interface languages have the same keys', () => {
     assert.deepEqual(keys(fr).sort(), english);
 });
 
-test('Dutch lyrics follow the German ones speaker by speaker', () => {
+test('all translations follow the German lyrics speaker by speaker', () => {
     for (const { id } of chapters) {
-        const { de, nl } = readJson(`details/${id}.json`).content;
-        const [german, dutch] = [de, nl].map(l => parseLyrics(l.lyrics).map(s => Boolean(s.speaker)));
-        assert.deepEqual(dutch, german, id);
+        const { content } = readJson(`details/${id}.json`);
+        const speakers = l => parseLyrics(content[l].lyrics).map(s => Boolean(s.speaker));
+        LANGUAGES.forEach(l => assert.deepEqual(speakers(l), speakers('de'), `${id}: ${l}`));
     }
 });

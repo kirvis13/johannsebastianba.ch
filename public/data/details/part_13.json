@@ -11,7 +11,7 @@
             "trivia": [
                 {
                     "category": "architectuur",
-                    "fact": "Dit koraal staat in E-majeur (4 kruisen). Bach gebruikt dezelfde koraalmelodie vijf keer door de Passion heen, elke keer in een lagere toonsoort. Het begint in E-majeur (helder, hemels) en eindigt in a-mineur (donker, aards). Bach laat de toonsoort letterlijk 'dalen' parallel aan Jezus' lijden."
+                    "fact": "Bach gebruikt deze koraalmelodie twee keer in de Matthäus-Passion. In deel 44 klinkt op dezelfde melodie de vraag 'Wer hat dich so geschlagen?' (Wie heeft u zo geslagen?). Het antwoord is hier al gegeven: 'Ich bin's', ik ben het."
                 }
             ]
         },
@@ -30,8 +30,8 @@
             "melody_origin": "Heinrich Isaac (ca. 1490)",
             "text_origin": "Paul Gerhardt (1647)",
             "info": {
-                "nl": "De melodie was oorspronkelijk het wereldlijke afscheidslied 'Innsbruck, ich muss dich lassen'. Bach gebruikt deze melodie later ook voor 'O Haupt voll Blut und Wunden'.",
-                "en": "The melody was originally the secular farewell song 'Innsbruck, I must leave thee'. Bach later uses this melody for 'O Haupt voll Blut und Wunden'."
+                "nl": "De melodie was oorspronkelijk het wereldlijke afscheidslied 'Innsbruck, ich muss dich lassen'. Bach gebruikt haar nog een keer in deel 44, 'Wer hat dich so geschlagen'.",
+                "en": "The melody was originally the secular farewell song 'Innsbruck, I must leave thee'. Bach uses it once more in part 44, 'Wer hat dich so geschlagen'."
             }
         }
     }
