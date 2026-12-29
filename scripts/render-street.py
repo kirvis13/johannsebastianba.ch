@@ -805,7 +805,10 @@ if PEOPLE:
 
     def bystander(who, x, y, heading, **look):
         """heading: 0 looks south across the street, 90 down the street, -90 towards the viewer who comes down it."""
-        z = float(slope(x)) + .15 if abs(y) > 3.74 else tread_z[np.clip(np.searchsorted(tread_x, x) - 1, 0, None)]
+        k = np.clip(np.searchsorted(tread_x, x) - 1, 0, None)
+        if abs(y) < 3.74:  # both feet on one step
+            x = float(np.clip(x, treads[k][0] + .4, treads[k][1] - .4))
+        z = float(slope(x)) + .15 if abs(y) > 3.74 else tread_z[k]
         close = nearest(x, y) < 9
         figures.stand(f"{who}-{len(marks)}", cast[who], ORIGIN + (x, y, z - .004), heading, worn, seed=len(marks), dense=1. if close else .25, **look)
         marks.append(dict(kind="bystander", at=[x, y, z + 1.6]))

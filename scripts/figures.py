@@ -547,7 +547,7 @@ def grow(name, d, place, mat, seed, dense=1.):
         u, v = chance.random((2, count, 1))
         c = corner[k]
         root = (c[:, 0] * (1 - u) + c[:, 1] * u) * (1 - v) + (c[:, 3] * (1 - u) + c[:, 2] * u) * v
-        strands(f"set-{name}-{part}", root, normal[k], length, down, mat, seed + 1, .00016 / math.sqrt(dense))
+        strands(f"set-{name}-{part}", root, normal[k], length, down, mat, seed + 1, .00016 / dense)
 
 
 def sandals(d):
