@@ -41,7 +41,6 @@ def massif(relief, relief_map, cell=.06, seed=5, turn=-.23, finer=True):
     top = top - 3.5 * np.clip((edge - 1.36) / .2, 0, None)  # dives below the ground all around
     solid = z[::step][None, None] < top[..., None]
     apart = (distance_transform_edt(solid) - distance_transform_edt(~solid)) * cell * step
-    grid = np.ix_(*(np.arange(n) / step for n in shape))
     f = zoom(apart.astype(np.float32), step, order=1, grid_mode=False, mode="nearest")
     f = f[:shape[0], :shape[1], :shape[2]]
     f = np.pad(f, [(0, n - m) for n, m in zip(shape, f.shape)], mode="edge")
