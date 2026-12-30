@@ -152,6 +152,23 @@ test('browser', { concurrency: 4 }, async t => {
             await page.waitForFunction(() => document.querySelector('#root').innerText.includes('um meiner Zähren willen'));
         }),
 
+        t.test('a reference in the trivia opens that movement, and back', async t => {
+            const page = await open(t, '/play/ich-bins-ich-sollte-buessen', { language: 'nl' });
+            const follow = reference => page.evaluate(
+                r => [...document.querySelectorAll('a')].find(a => a.innerText === r).click(), reference);
+            const showsHeading = start => page.waitForFunction(
+                h => document.querySelector('h1')?.innerText.startsWith(h), {}, start);
+            const link = reference => page.waitForFunction(
+                r => [...document.querySelectorAll('a')].some(a => a.innerText === r), {}, reference);
+            await ready(page);
+            await link('nr. 37');
+            await follow('nr. 37');
+            await showsHeading('Wer hat dich so geschlagen');
+            await link('nr. 10');
+            await follow('nr. 10');
+            await showsHeading("Ich bin's");
+        }),
+
         t.test('pages render without errors', async t => {
             for (const path of ['/', '/discover', '/story', '/about', '/colophon', '/play/buss-und-reu']) {
                 const page = await open(t, path, { language: 'fr' });

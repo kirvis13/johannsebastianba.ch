@@ -59,6 +59,8 @@ src/
 │   ├── MiniPlayer.jsx       # Fragment player used on DiscoverPage
 │   ├── Layout.jsx
 │   ├── SEO.jsx
+│   ├── SideBySideLyrics.jsx # German and translation, line by line on shared rows
+│   ├── MovementLinks.jsx    # Turns "nr. 37" in texts into a link to that movement
 │   ├── LoadError.jsx        # Error message with retry button
 │   └── SourceModal.jsx
 ├── pages/
@@ -75,6 +77,9 @@ src/
     ├── chapterData.js       # Cached loading of index.json and details
     ├── useChapterDetails.js # Hook: texts for one chapter, with error + retry
     ├── playbackPosition.js  # Remembers the video position per browser tab
+    ├── chapterType.js       # Chapter type → translation/glossary key
+    ├── movements.js         # Finds the chapter for a reference such as "no. 4c"
+    ├── getTrivia.js         # All trivia of a chapter in one language
     ├── parseLyrics.js       # Splits lyrics into { speaker, content } segments
     └── slugify.js           # titleToSlug — single source of truth, also used by scripts/prerender.js
 
@@ -167,12 +172,12 @@ One file per language (`en.js`, `nl.js`, `fr.js`, `de.js`), combined in `index.j
 }
 ```
 
-The Dutch lyrics are the translation by Ria van Hengel (eduardvanhengel.nl): free for non-commercial use with attribution, credited in the colophon. Do not edit her wording. Speakers must follow the German lyrics segment by segment, because the app shows them side by side.
+The Dutch lyrics are the translation by Ria van Hengel (eduardvanhengel.nl): free for non-commercial use with attribution, credited in the colophon. Do not edit her wording. Speakers must follow the German lyrics segment by segment, because the app shows them side by side. Within a segment every translation needs the same line breaks as the German, because each line shares a row with its translation. In texts, refer to movements by NBA number (`nr. 37`), never by file number; the app turns these into links.
 
 Note: `de` only has `lyrics`. `nl` has the most complete content (trivia, interpretation).
 
 **Glossary** → `src/data/glossary.js`
-Four terms (chorus, chorale, recitative, aria) with `nl` and `en` definitions.
+Five terms (chorus, chorale, recitative, arioso, aria) with `nl`, `en` and `fr` definitions.
 
 **Route labels** → `src/config/project.js`
 Each route has a `label: { en, nl, fr, ... }` object — add new languages here too.
@@ -195,6 +200,7 @@ Total translatable content: ~43,500 words. LLM translation is suitable for all c
 
 - **Chorus** — large-scale choral movement
 - **Recitative** — narrative singing (Evangelist tells the story)
+- **Arioso** — accompanied recitative on free poetry (Picander), not Bible text; usually leads into an aria
 - **Aria** — reflective solo moment, often with single instrument
 - **Chorale** — Lutheran hymn, congregation voice
 - Subtypes: Full, Secco, Solo, Accompagnato, Congregational, Turba

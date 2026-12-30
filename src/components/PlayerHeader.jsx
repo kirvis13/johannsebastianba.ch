@@ -1,7 +1,25 @@
 import React, { useState } from 'react';
+import { getTypeKey } from '../utils/chapterType';
 import { useLanguage } from '../context/LanguageContext';
 import { Info, HelpCircle, List } from 'lucide-react';
 import { glossary } from '../data/glossary';
+
+const TYPE_COLORS = {
+    arioso: 'text-mp-blue border-mp-blue',
+    recitative: 'text-mp-red border-mp-red',
+    chorale: 'text-mp-green border-mp-green',
+    aria: 'text-mp-blue border-mp-blue',
+    chorus: 'text-mp-gold border-mp-gold',
+};
+
+// Icon and `sources` translation key: where the text comes from
+const SOURCES = {
+    arioso: ['✍️', 'poetry'],
+    recitative: ['📖', 'bible'],
+    chorale: ['⛪', 'hymn'],
+    aria: ['✍️', 'poetry'],
+    chorus: ['👥', 'choir'],
+};
 
 const PlayerHeader = ({ currentChapter, details, onSourceClick, onPrevClick, onNextClick, onOpenChapters }) => {
     const { language, t } = useLanguage();
@@ -13,44 +31,13 @@ const PlayerHeader = ({ currentChapter, details, onSourceClick, onPrevClick, onN
 
     // Data extraction
     const sceneLabel = currentChapter.scene_label?.[language];
-    // Normalize type key for glossary lookup (handle variations if any)
     const speaker = currentChapter.speaker;
     const nbaNo = currentChapter.nba_no || currentChapter.id.replace('part_', '');
-    const typeKey = currentChapter.type?.toLowerCase();
-
-    // Normalize type key for glossary lookup (handle variations if any)
-    const glossaryKey = Object.keys(glossary).find(k => typeKey?.includes(k));
-    const glossaryItem = glossaryKey ? glossary[glossaryKey] : null;
-    const glossaryText = glossaryItem ? glossaryItem[language] : null;
-
-    const getTypeTranslation = (type) => {
-        const key = type?.toLowerCase();
-        if (key?.includes('arioso')) return 'Arioso';
-        if (key?.includes('recitativ')) return t('types.recitative');
-        if (key?.includes('choral') && !key?.includes('chorus')) return t('types.chorale');
-        if (key?.includes('aria')) return t('types.aria');
-        return t('types.chorus');
-    };
-
-    const typeLabel = getTypeTranslation(currentChapter.type);
-
-    const getTypeColor = (type) => {
-        const t = type?.toLowerCase() || "";
-        if (t.includes('arioso')) return "text-mp-blue border-mp-blue";
-        if (t.includes('recitativ')) return "text-mp-red border-mp-red";
-        if (t.includes('choral')) return "text-mp-green border-mp-green";
-        if (t.includes('aria')) return "text-mp-blue border-mp-blue";
-        return "text-mp-gold border-mp-gold";
-    };
-
-    const getSourceInfo = (type) => {
-        const k = type?.toLowerCase() || "";
-        if (k.includes('arioso')) return { icon: "✍️", text: t('sources.poetry') };
-        if (k.includes('recitativ')) return { icon: "📖", text: t('sources.bible') };
-        if (k.includes('choral')) return { icon: "⛪", text: t('sources.hymn') };
-        if (k.includes('aria')) return { icon: "✍️", text: t('sources.poetry') };
-        return { icon: "👥", text: t('sources.choir') };
-    };
+    const typeKey = getTypeKey(currentChapter.type);
+    const glossaryText = glossary[typeKey][language];
+    const typeLabel = t(`types.${typeKey}`);
+    const typeColor = TYPE_COLORS[typeKey];
+    const [sourceIcon, sourceKey] = SOURCES[typeKey];
 
     return (
         <header className="border-b border-mp-gold/30 pb-6 mb-8 relative z-20">
@@ -76,7 +63,7 @@ const PlayerHeader = ({ currentChapter, details, onSourceClick, onPrevClick, onN
                     onMouseLeave={() => setShowTooltip(false)}
                     onClick={() => setShowTooltip(!showTooltip)}
                 >
-                    <div className={`flex items-center space-x-2 border px-3 py-1 rounded ${getTypeColor(currentChapter.type)} bg-opacity-10 cursor-help hover:bg-white/5 transition-colors`}>
+                    <div className={`flex items-center space-x-2 border px-3 py-1 rounded ${typeColor} bg-opacity-10 cursor-help hover:bg-white/5 transition-colors`}>
                         <span className="uppercase tracking-widest text-xs font-semibold">
                             {typeLabel}
                         </span>
@@ -113,8 +100,13 @@ const PlayerHeader = ({ currentChapter, details, onSourceClick, onPrevClick, onN
                     disabled={!hasSourceData}
                     className={`flex items-center space-x-2 group ${hasSourceData ? 'cursor-pointer hover:text-white transition-colors' : 'cursor-default text-gray-500'}`}
                 >
-                    <span className="text-gray-400 group-hover:text-white transition-colors">
-                        {getSourceInfo(currentChapter.type)?.icon}
+                    <span
+                        role="img"
+                        aria-label={t(`sources.${sourceKey}`)}
+                        title={t(`sources.${sourceKey}`)}
+                        className="text-gray-400 group-hover:text-white transition-colors"
+                    >
+                        {sourceIcon}
                     </span>
                     {hasSourceData && (
                         <Info size={14} className="text-mp-gold opacity-50 group-hover:opacity-100 transition-opacity" />

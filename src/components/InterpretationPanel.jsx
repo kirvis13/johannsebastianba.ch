@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
+import MovementLinks from './MovementLinks';
 
 const InterpretationPanel = ({ details, collapsible = false }) => {
     const { language, t } = useLanguage();
@@ -27,7 +28,7 @@ const InterpretationPanel = ({ details, collapsible = false }) => {
                         if (part.startsWith('**') && part.endsWith('**')) {
                             return <strong key={j} className="text-mp-gold font-normal">{part.slice(2, -2)}</strong>;
                         }
-                        return part;
+                        return <MovementLinks key={j} text={part} />;
                     })}
                 </p>
             );

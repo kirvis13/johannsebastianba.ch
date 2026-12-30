@@ -12,7 +12,7 @@
             "trivia": [
                 {
                     "category": "architectuur",
-                    "fact": "Dit koraal staat in D-majeur (2 kruisen). Bach gebruikt dezelfde koraalmelodie vijf keer door de Passion heen, elke keer in een lagere toonsoort. Het begint in E-majeur (helder, hemels) en eindigt in a-mineur (donker, aards). Bach laat de toonsoort letterlijk 'dalen' parallel aan Jezus' lijden."
+                    "fact": "Dit koraal staat in E-groot (4 kruisen). Bach gebruikt dezelfde koraalmelodie vijf keer in de Matthäus-Passion, telkens op een andere toonhoogte. Eerst zakt ze: E-groot hier, Es-groot in nr. 17 en D-groot in nr. 44. In nr. 54 springt ze omhoog, na de dood van Jezus (nr. 62) klinkt ze het laagst."
                 }
             ]
         },
@@ -20,7 +20,12 @@
             "lyrics": "Recognize me, my keeper,\nmy shepherd, accept me.\nFrom thee, source of all goodness,\nhave I received much good;\nThy mouth hath refreshed me\nwith milk and sweet sustenance,\nthy Spirit hath endowed me\nwith many a heavenly joy.",
             "modern": "Recognize me, my protector and shepherd, and accept me. From you, source of all good, I have received much; your mouth has refreshed me with sweet sustenance, your Spirit has blessed me with heavenly joy.",
             "interpretation": "The first time the famous melody of the 'Passion Chorale' is heard (known from O Haupt voll Blut), but here still hopeful and fresh in E major.",
-            "trivia": []
+            "trivia": [
+                {
+                    "category": "architecture",
+                    "fact": "This chorale is in E major (4 sharps). Bach uses the same chorale melody five times in the St Matthew Passion, at different pitches. At first it sinks: E major here, E-flat major in no. 17 and D major in no. 44. In no. 54 it leaps upward, and after the death of Jesus (no. 62) it sounds at its lowest."
+                }
+            ]
         },
         "fr": {
             "lyrics": "Reconnais-moi mon gardien,\nMon berger, accepte-moi !\nO toi, source de toute bonté\nTu m'as fait tant de bien.\nTa bouche m'a nourri\nDe lait et de miel,\nTon esprit m'a offert\nTant de joie céleste.",

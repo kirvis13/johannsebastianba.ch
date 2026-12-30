@@ -19,14 +19,14 @@
             {
                 "category": "Theology",
                 "fact": {
-                    "nl": "Bach gebruikt hier een slimme tekst-truc. De beulen vragen: 'Wie heeft u geslagen?' (bedoeld als raadselspelletje). Het koraal antwoordt serieus: 'Wie heeft u geslagen... (ik ben het geweest)'.",
-                    "en": "Bach uses a clever textual device here. The torturers ask: 'Who hit you?' (as a game). The chorale answers seriously: 'Who hit you... (it was I)'.",
-                    "de": "Bach verwendet hier einen klugen Textkniff. Die Peiniger fragen: 'Wer hat dich geschlagen?' (als Ratespiel). Der Choral antwortet ernst: 'Wer hat dich geschlagen... (ich bin es gewesen)'."
+                    "nl": "Bach gebruikt hier een slimme tekst-truc. De beulen vragen: 'Wie heeft u geslagen?' (bedoeld als raadselspelletje). Het koraal antwoordt serieus. Op dezelfde melodie klonk het antwoord al in nr. 10: 'Ich bin's', ik ben het.",
+                    "en": "Bach uses a clever textual device here. The torturers ask: 'Who hit you?' (as a game). The chorale answers seriously. The answer was already given to the same melody in no. 10: 'Ich bin's', it is I.",
+                    "de": "Bach verwendet hier einen klugen Textkniff. Die Peiniger fragen: 'Wer hat dich geschlagen?' (als Ratespiel). Der Choral antwortet ernst. Die Antwort erklang auf dieselbe Melodie bereits in Nr. 10: 'Ich bin's'."
                 }
             }
         ],
         "fr": {
-            "lyrics": "Qui t'a ainsi frappé\nMon Sauveur, et par des tortures ainsi maltraité ?\nTu n'es pourtant pas un pécheur\nComme nous et nos enfants ;\nTu ne connais pas de méfaits."
+            "lyrics": "Qui t'a ainsi frappé\nMon Sauveur, et par des tortures\nainsi maltraité ?\nTu n'es pourtant pas un pécheur\nComme nous et nos enfants ;\nTu ne connais pas de méfaits."
         }
     }
 }

@@ -15,7 +15,7 @@ const getTypeColor = (type) => {
     const key = type?.toLowerCase() || '';
     if (key.includes('recitativ')) return 'border-l-mp-red text-mp-red/80';
     if (key.includes('choral')) return 'border-l-mp-green text-mp-green/80';
-    if (key.includes('aria')) return 'border-l-mp-blue text-mp-blue/80';
+    if (key.includes('aria') || key.includes('arioso')) return 'border-l-mp-blue text-mp-blue/80';
     return 'border-l-mp-gold text-mp-gold/80';
 };
 

@@ -4,23 +4,20 @@ import { Music, BookOpen, Lightbulb } from 'lucide-react';
 import SourceModal from './SourceModal';
 import PlayerHeader from './PlayerHeader';
 import LoadError from './LoadError';
+import MovementLinks from './MovementLinks';
+import SideBySideLyrics from './SideBySideLyrics';
 import { parseLyrics } from '../utils/parseLyrics';
+import { getTrivia } from '../utils/getTrivia';
 
 // --- Sub-components (could be separate files, kept here for simplicity/context) ---
 
-const TriviaCard = ({ trivia, language, t }) => {
-    if (!trivia) return null;
-
-    // Normalize to array
-    const items = Array.isArray(trivia) ? trivia : [trivia];
+const TriviaCard = ({ items, t }) => {
+    if (!items.length) return null;
 
     return (
         <div className="space-y-4 mt-8">
             {items.map((item, index) => {
                 const category = item.category || 'general';
-                const factText = (typeof item.fact === 'object')
-                    ? (item.fact[language] || item.fact.nl || item.fact.en)
-                    : item.fact;
 
                 // Styling based on category
                 let borderColor = 'border-mp-gold';
@@ -45,7 +42,7 @@ const TriviaCard = ({ trivia, language, t }) => {
                         if (part.startsWith('*') && part.endsWith('*') && part.length > 2) {
                             return <span key={i} className="italic text-white/90">{part.slice(1, -1)}</span>;
                         }
-                        return part;
+                        return <MovementLinks key={i} text={part} />;
                     });
                 };
 
@@ -56,7 +53,7 @@ const TriviaCard = ({ trivia, language, t }) => {
                             <span className="text-xs uppercase tracking-widest font-semibold text-gray-400">{label}</span>
                         </div>
                         <p className="text-gray-300 text-sm leading-relaxed mb-2">
-                            {formatTriviaText(factText)}
+                            {formatTriviaText(item.fact)}
                         </p>
                         {item.source && (
                             <div className="text-xs text-gray-600 italic text-right">
@@ -252,7 +249,7 @@ const DetailsPanel = ({ currentChapter, details, loadFailed, onRetry, currentTim
                                                     {parts.map((part, j) =>
                                                         part.startsWith('**') && part.endsWith('**')
                                                             ? <strong key={j} className="text-mp-gold font-normal">{part.slice(2, -2)}</strong>
-                                                            : part
+                                                            : <MovementLinks key={j} text={part} />
                                                     )}
                                                 </p>
                                             );
@@ -285,39 +282,12 @@ const DetailsPanel = ({ currentChapter, details, loadFailed, onRetry, currentTim
                                     <h3 className="text-xs uppercase tracking-widest text-gray-500">{translationLabel}</h3>
                                 </div>
 
-                                {/* Synchronized rows */}
-                                {germanSegments.map((gerSeg, i) => {
-                                    const locSeg = localizedSegments[i] || { speaker: '', content: '' };
-                                    return (
-                                        <div key={i} className="grid grid-cols-2 gap-8">
-                                            {/* German Column */}
-                                            <div className="space-y-1">
-                                                {gerSeg.speaker && (
-                                                    <div className="text-mp-gold uppercase text-xs tracking-widest font-bold opacity-80 mb-1">
-                                                        {gerSeg.speaker}
-                                                    </div>
-                                                )}
-                                                <SegmentContent
-                                                    content={gerSeg.content}
-                                                    className="font-serif text-lg leading-relaxed text-white/90"
-                                                />
-                                            </div>
-
-                                            {/* Localized Column */}
-                                            <div className="space-y-1">
-                                                {locSeg.speaker && (
-                                                    <div className="text-mp-gold uppercase text-xs tracking-widest font-bold opacity-80 mb-1">
-                                                        {locSeg.speaker}
-                                                    </div>
-                                                )}
-                                                <SegmentContent
-                                                    content={locSeg.content}
-                                                    className="font-serif text-lg leading-relaxed text-white/70 italic"
-                                                />
-                                            </div>
-                                        </div>
-                                    );
-                                })}
+                                <SideBySideLyrics
+                                    german={germanSegments}
+                                    localized={localizedSegments}
+                                    germanClass="font-serif text-lg leading-relaxed text-white/90"
+                                    localizedClass="font-serif text-lg leading-relaxed text-white/70 italic"
+                                />
                             </div>
 
                             {/* Explanation (if any) */}
@@ -343,8 +313,7 @@ const DetailsPanel = ({ currentChapter, details, loadFailed, onRetry, currentTim
 
                             {/* Trivia / Wist je dat? */}
                             <TriviaCard
-                                trivia={details?.content?.trivia || localizedContent?.trivia}
-                                language={language}
+                                items={getTrivia(details, language)}
                                 t={t}
                             />
 

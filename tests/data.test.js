@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { titleToSlug } from '../src/utils/slugify.js';
 import { parseLyrics } from '../src/utils/parseLyrics.js';
+import { MOVEMENT_REFERENCE, findMovement } from '../src/utils/movements.js';
 import en from '../src/translations/en.js';
 import nl from '../src/translations/nl.js';
 import fr from '../src/translations/fr.js';
@@ -58,10 +59,38 @@ test('all interface languages have the same keys', () => {
     assert.deepEqual(keys(fr).sort(), english);
 });
 
-test('Dutch lyrics follow the German ones speaker by speaker', () => {
+test('all translations follow the German lyrics speaker by speaker', () => {
     for (const { id } of chapters) {
-        const { de, nl } = readJson(`details/${id}.json`).content;
-        const [german, dutch] = [de, nl].map(l => parseLyrics(l.lyrics).map(s => Boolean(s.speaker)));
-        assert.deepEqual(dutch, german, id);
+        const { content } = readJson(`details/${id}.json`);
+        const speakers = l => parseLyrics(content[l].lyrics).map(s => Boolean(s.speaker));
+        LANGUAGES.forEach(l => assert.deepEqual(speakers(l), speakers('de'), `${id}: ${l}`));
+    }
+});
+
+test('all translations have the same number of lines as the German lyrics', () => {
+    for (const { id } of chapters) {
+        const { content } = readJson(`details/${id}.json`);
+        const lines = l => parseLyrics(content[l].lyrics).map(s => s.content.trim().split('\n').length);
+        LANGUAGES.forEach(l => assert.deepEqual(lines(l), lines('de'), `${id}: ${l}`));
+    }
+});
+
+test('texts refer to movements by the NBA number shown in the app', () => {
+    // "Part 1" and "Part 2" are the halves of the Passion; higher numbers would be file numbers
+    const fileNumber = /\b(deel|part|partie|teil)[ _](?!0?[12]\b)\d+/i;
+    for (const { id } of chapters) {
+        const { content } = readJson(`details/${id}.json`);
+        assert.doesNotMatch(JSON.stringify(content), fileNumber, id);
+    }
+});
+
+test('references to movements lead to an existing chapter', () => {
+    const title = reference => findMovement(chapters, reference)?.title;
+    assert.match(title('nr. 10'), /^Ich bin's/);
+    assert.match(title('no. 37'), /^Wer hat dich/);
+    assert.match(title('No. 4c'), /^Da nun Jesus/);
+    for (const { id } of chapters) {
+        const text = JSON.stringify(readJson(`details/${id}.json`).content);
+        for (const [reference] of text.matchAll(MOVEMENT_REFERENCE)) assert.ok(title(reference), `${id}: ${reference}`);
     }
 });

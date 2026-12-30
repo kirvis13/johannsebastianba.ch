@@ -8,13 +8,23 @@
             "lyrics": "Ik wil hier bij u blijven,\nveracht mij toch niet,\nu wil ik niet verlaten\nwanneer uw hart breekt,\nwanneer uw hart verbleekt\nin de laatste doodsteek,\ndan wil ik u in mijn armen\nnemen en in mijn schoot.",
             "modern": "Ik blijf hier bij u staan, stuur me niet weg. Ik blijf bij u als het moeilijk wordt.",
             "interpretation": "Het koor reageert direct op Petrus. In plaats van het hoogmoedige 'ik zal nooit...' van Petrus, zingen zij nederig: 'Ik wil bij u blijven'.",
-            "trivia": []
+            "trivia": [
+                {
+                    "category": "architectuur",
+                    "fact": "Dit koraal staat in Es-groot (3 mollen). Het is dezelfde muziek als nr. 15, maar een halve toon lager. Bach schreef het niet opnieuw uit: hij noteerde alleen dat het koraal nu in Es moest klinken."
+                }
+            ]
         },
         "en": {
             "lyrics": "I will stand here beside thee,\ndo not despise me;\nI will not leave thee,\nwhen thy heart breaks.\nWhen thy heart is fading\nin the last death-throe,\nthen I will embrace thee\nin my arms and lap.",
             "modern": "",
             "interpretation": "The choir responds directly to Peter. Instead of Peter's arrogant 'I will never...', they sing humbly: 'I want to stay with you'.",
-            "trivia": []
+            "trivia": [
+                {
+                    "category": "architecture",
+                    "fact": "This chorale is in E-flat major (3 flats). It is the same music as no. 15, a semitone lower. Bach did not write it out again: he only noted that the chorale should now sound in E flat."
+                }
+            ]
         },
         "fr": {
             "lyrics": "Je veux rester auprès de toi,\nNe me méprise point !\nJe ne t'abandonnerai pas\nQuand ton cœur se brisera.\nQuand ton cœur pâlira\nSous le coup de la mort,\nAlors, sur mon sein,\nJe te serrerai dans mes bras."
@@ -24,8 +34,8 @@
             "melody_origin": "Hans Leo Hassler (1601)",
             "text_origin": "Paul Gerhardt (1656)",
             "info": {
-                "nl": "Dit koraal gebruikt dezelfde melodie als deel 22, maar is nu een terts lager gezet (in C-groot), wat een warmere, meer intieme klank geeft.",
-                "en": "This chorale uses the same melody as part 22, but is transposed a third lower (to C major), giving it a warmer, more intimate sound."
+                "nl": "Dit koraal gebruikt dezelfde melodie als nr. 15, maar is nu een halve toon lager gezet (in Es-groot), wat een warmere, meer intieme klank geeft.",
+                "en": "This chorale uses the same melody as no. 15, but is transposed a semitone lower (to E-flat major), giving it a warmer, more intimate sound."
             }
         }
     }

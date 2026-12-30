@@ -8,13 +8,7 @@
         "nl": {
             "lyrics": "Vertrouw uw wegen\nen dat wat uw hart krenkt\ntoe aan de allertrouwste zorg\nvan hem die de hemel bestuurt.\nHij die wolken, lucht en winden\nhun weg, hun loop en hun baan geeft,\nzal ook wel wegen vinden\nwaarlangs uw voet kan gaan.",
             "modern": "Vertrouw je levenspad en je verdriet toe aan God. Hij die de wolken en de wind stuurt, zal ook voor jou een begaanbare weg vinden.",
-            "interpretation": "Dit is de beroemdste melodie uit de Passion (dezelfde als 'O Haupt voll Blut und Wunden'), maar hier in een harmonisatie die vertrouwen uitstraalt. Tegenover de oneerlijke rechtszaak stelt de gemeente haar vertrouwen op God die alles bestuurt.",
-            "trivia": [
-                {
-                    "category": "architectuur",
-                    "fact": "Dit koraal staat in E-majeur (4 kruisen). Bach gebruikt dezelfde koraalmelodie vijf keer door de Passion heen, elke keer in een lagere toonsoort. Het begint in E-majeur (helder, hemels) en eindigt in a-mineur (donker, aards). Bach laat de toonsoort letterlijk 'dalen' parallel aan Jezus' lijden."
-                }
-            ]
+            "interpretation": "Dit is de beroemdste melodie uit de Passion (dezelfde als 'O Haupt voll Blut und Wunden'), maar hier in een harmonisatie die vertrouwen uitstraalt. Tegenover de oneerlijke rechtszaak stelt de gemeente haar vertrouwen op God die alles bestuurt."
         },
         "en": {
             "lyrics": "Commit thy ways,\nAnd what grieves thy heart,\nTo the most faithful care\nOf Him who directs the heavens.\nHe who gives clouds, air, and winds\nTheir path, course, and track,\nHe will also find ways\nWhere thy foot can go.",
@@ -25,9 +19,9 @@
             {
                 "category": "Melody",
                 "fact": {
-                    "nl": "Deze melodie (oorspronkelijk een liefdeslied van Hans Leo Hassler) komt vijf keer voor in de Matthäus Passion. Dit is de eerste keer in Deel 2.",
-                    "en": "This melody (originally a love song by Hans Leo Hassler) appears five times in the St Matthew Passion. This is the first time in Part 2.",
-                    "de": "Diese Melodie (ursprünglich ein Liebeslied von Hans Leo Hassler) kommt fünfmal in der Matthäus-Passion vor. Dies ist das erste Mal im zweiten Teil."
+                    "nl": "Dit koraal staat in D-groot (2 kruisen). De melodie, oorspronkelijk een liefdeslied van Hans Leo Hassler, komt vijf keer voor in de Matthäus-Passion. Ze klonk al in nr. 15 (E-groot) en nr. 17 (Es-groot) en is telkens een halve toon gezakt. In nr. 54 keert ze juist terug in de hoogste ligging van alle vijf.",
+                    "en": "This chorale is in D major (2 sharps). The melody, originally a love song by Hans Leo Hassler, appears five times in the St Matthew Passion. It was heard in no. 15 (E major) and no. 17 (E-flat major), sinking a semitone each time. In no. 54 it returns at the highest pitch of all five.",
+                    "de": "Dieser Choral steht in D-Dur. Die Melodie, ursprünglich ein Liebeslied von Hans Leo Hassler, kommt fünfmal in der Matthäus-Passion vor. Sie erklang bereits in Nr. 15 (E-Dur) und Nr. 17 (Es-Dur) und ist jedes Mal um einen Halbton gesunken. In Nr. 54 kehrt sie in der höchsten Lage von allen fünf zurück."
                 }
             }
         ],
