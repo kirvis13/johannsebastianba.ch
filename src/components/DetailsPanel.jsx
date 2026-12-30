@@ -4,6 +4,7 @@ import { Music, BookOpen, Lightbulb } from 'lucide-react';
 import SourceModal from './SourceModal';
 import PlayerHeader from './PlayerHeader';
 import LoadError from './LoadError';
+import MovementLinks from './MovementLinks';
 import SideBySideLyrics from './SideBySideLyrics';
 import { parseLyrics } from '../utils/parseLyrics';
 import { getTrivia } from '../utils/getTrivia';
@@ -41,7 +42,7 @@ const TriviaCard = ({ items, t }) => {
                         if (part.startsWith('*') && part.endsWith('*') && part.length > 2) {
                             return <span key={i} className="italic text-white/90">{part.slice(1, -1)}</span>;
                         }
-                        return part;
+                        return <MovementLinks key={i} text={part} />;
                     });
                 };
 
@@ -248,7 +249,7 @@ const DetailsPanel = ({ currentChapter, details, loadFailed, onRetry, currentTim
                                                     {parts.map((part, j) =>
                                                         part.startsWith('**') && part.endsWith('**')
                                                             ? <strong key={j} className="text-mp-gold font-normal">{part.slice(2, -2)}</strong>
-                                                            : part
+                                                            : <MovementLinks key={j} text={part} />
                                                     )}
                                                 </p>
                                             );

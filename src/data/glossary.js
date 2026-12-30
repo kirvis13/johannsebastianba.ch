@@ -10,9 +10,14 @@ export const glossary = {
         fr: "Un hymne luthérien. La mélodie était connue du public et représente la voix de la congrégation croyante."
     },
     "recitative": {
-        nl: "Verhalende zang. De solist (vaak de Evangelist) vertelt de gebeurtenissen, sober begeleid door de basso continuo (orgel/cello).",
-        en: "Narrative singing. The soloist (often the Evangelist) narrates the events, soberly accompanied by the basso continuo (organ/cello).",
-        fr: "Chant narratif. Le soliste (souvent l'Évangéliste) raconte les événements, sobrement accompagné par la basse continue (orgue/violoncelle)."
+        nl: "Verhalende zang. De solist (vaak de Evangelist) vertelt de gebeurtenissen in de woorden van de Bijbel (Mattheüs 26 en 27), sober begeleid door de basso continuo (orgel/cello).",
+        en: "Narrative singing. The soloist (often the Evangelist) narrates the events in the words of the Bible (Matthew 26 and 27), soberly accompanied by the basso continuo (organ/cello).",
+        fr: "Chant narratif. Le soliste (souvent l'Évangéliste) raconte les événements avec les mots de la Bible (Matthieu 26 et 27), sobrement accompagné par la basse continue (orgue/violoncelle)."
+    },
+    "arioso": {
+        nl: "Tussen recitatief en aria in. Een solist reageert op wat er net is gebeurd, op vrije poëzie van Picander en met een vast motief in de begeleiding. Meestal volgt een aria van dezelfde stem.",
+        en: "Halfway between recitative and aria. A soloist responds to what has just happened, singing free poetry by Picander over a recurring motif in the instruments. An aria for the same voice usually follows.",
+        fr: "Entre le récitatif et l'aria. Un soliste réagit à ce qui vient de se passer, sur une poésie libre de Picander et un motif récurrent dans l'accompagnement. Une aria pour la même voix suit généralement."
     },
     "aria": {
         nl: "Een muzikaal rustpunt. De tijd staat stil en een solist bezingt de innerlijke emotie, vaak in dialoog met één instrument.",

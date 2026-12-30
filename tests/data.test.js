@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { titleToSlug } from '../src/utils/slugify.js';
 import { parseLyrics } from '../src/utils/parseLyrics.js';
+import { MOVEMENT_REFERENCE, findMovement } from '../src/utils/movements.js';
 import en from '../src/translations/en.js';
 import nl from '../src/translations/nl.js';
 import fr from '../src/translations/fr.js';
@@ -80,5 +81,16 @@ test('texts refer to movements by the NBA number shown in the app', () => {
     for (const { id } of chapters) {
         const { content } = readJson(`details/${id}.json`);
         assert.doesNotMatch(JSON.stringify(content), fileNumber, id);
+    }
+});
+
+test('references to movements lead to an existing chapter', () => {
+    const title = reference => findMovement(chapters, reference)?.title;
+    assert.match(title('nr. 10'), /^Ich bin's/);
+    assert.match(title('no. 37'), /^Wer hat dich/);
+    assert.match(title('No. 4c'), /^Da nun Jesus/);
+    for (const { id } of chapters) {
+        const text = JSON.stringify(readJson(`details/${id}.json`).content);
+        for (const [reference] of text.matchAll(MOVEMENT_REFERENCE)) assert.ok(title(reference), `${id}: ${reference}`);
     }
 });

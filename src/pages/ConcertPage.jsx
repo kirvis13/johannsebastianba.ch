@@ -5,11 +5,13 @@ import SEO from '../components/SEO';
 import LoadError from '../components/LoadError';
 import SideBySideLyrics from '../components/SideBySideLyrics';
 import { parseLyrics } from '../utils/parseLyrics';
+import MovementLinks from '../components/MovementLinks';
 import { getTrivia } from '../utils/getTrivia';
+import { getTypeKey } from '../utils/chapterType';
 import { loadDetails } from '../utils/chapterData';
 import { useChapterDetails } from '../utils/useChapterDetails';
 
-const TriviaSection = ({ trivia, t }) => {
+const TriviaSection = ({ trivia, t, onSelect }) => {
     const [isOpen, setIsOpen] = useState(false);
 
     if (!trivia || trivia.length === 0) return null;
@@ -34,7 +36,7 @@ const TriviaSection = ({ trivia, t }) => {
                     {trivia.map((item, idx) => (
                         <div key={idx} className="border-l-2 border-mp-gold/30 pl-4 py-1">
                             <div className="text-mp-gold text-[10px] uppercase tracking-wider mb-1 opacity-70">{item.category}</div>
-                            <div className="text-xl text-gray-300 leading-relaxed font-serif">{item.fact}</div>
+                            <div className="text-xl text-gray-300 leading-relaxed font-serif"><MovementLinks text={item.fact} onSelect={onSelect} /></div>
                         </div>
                     ))}
                 </div>
@@ -148,13 +150,7 @@ const ConcertPage = ({ chapters, currentChapter, setCurrentChapter }) => {
     );
 
     // --- Type Translation ---
-    const getTypeTranslation = (type) => {
-        const key = type?.toLowerCase();
-        if (key?.includes('recitativ')) return t('types.recitative');
-        if (key?.includes('choral')) return t('types.chorale');
-        if (key?.includes('aria')) return t('types.aria');
-        return t('types.chorus');
-    };
+    const getTypeTranslation = (type) => t(`types.${getTypeKey(type)}`);
 
     if (!currentChapter) return <div className="bg-mp-dark h-[100dvh] flex items-center justify-center text-mp-gold">Loading...</div>;
 
@@ -231,7 +227,7 @@ const ConcertPage = ({ chapters, currentChapter, setCurrentChapter }) => {
                         {activeTab === 'de'
                             ? renderTextColumn(germanSegments, germanClass)
                             : renderTextColumn(localizedSegments, localizedClass)}
-                        <TriviaSection trivia={triviaData} t={t} />
+                        <TriviaSection trivia={triviaData} t={t} onSelect={setCurrentChapter} />
                     </div>
 
                     {/* Landscape View (Side-by-Side) */}
@@ -253,7 +249,7 @@ const ConcertPage = ({ chapters, currentChapter, setCurrentChapter }) => {
                         />
                         <div className="grid grid-cols-2 gap-x-8">
                             <div className="col-start-2">
-                                <TriviaSection trivia={triviaData} t={t} />
+                                <TriviaSection trivia={triviaData} t={t} onSelect={setCurrentChapter} />
                             </div>
                         </div>
                     </div>

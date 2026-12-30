@@ -66,11 +66,12 @@ export default {
     types: {
         chorus: "Koor",
         recitative: "Recitatief",
+        arioso: "Arioso",
         aria: "Aria",
         chorale: "Koraal"
     },
     sources: {
-        bible: "Bijbeltekst (Mattheüs 26)",
+        bible: "Bijbeltekst (Mattheüs 26-27)",
         poetry: "Poëzie (Picander)",
         hymn: "Kerklied",
         choir: "Koor / Turba"

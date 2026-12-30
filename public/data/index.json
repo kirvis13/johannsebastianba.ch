@@ -80,7 +80,7 @@
       "volgorde": 6,
       "nba_no": "5",
       "title": "Du lieber Heiland du",
-      "type": "Recitativo_Accompagnato",
+      "type": "Arioso",
       "subtype": "Accompagnato",
       "scene_label": {
         "nl": "De zalving in Bethanië",
@@ -230,7 +230,7 @@
       "volgorde": 16,
       "nba_no": "12",
       "title": "Wiewohl mein Herz",
-      "type": "Recitativo_Accompagnato",
+      "type": "Arioso",
       "subtype": "Accompagnato",
       "scene_label": {
         "nl": "Het Laatste Avondmaal",
@@ -335,7 +335,7 @@
       "volgorde": 23,
       "nba_no": "19",
       "title": "O Schmerz! hier zittert",
-      "type": "Recitativo_Accompagnato",
+      "type": "Arioso",
       "subtype": "Accompagnato",
       "scene_label": {
         "nl": "Gethsemane",
@@ -380,7 +380,7 @@
       "volgorde": 26,
       "nba_no": "22",
       "title": "Der Heiland fällt vor seinem Vater nieder",
-      "type": "Recitativo_Accompagnato",
+      "type": "Arioso",
       "subtype": "Accompagnato",
       "scene_label": {
         "nl": "Gethsemane",
@@ -590,7 +590,7 @@
       "volgorde": 40,
       "nba_no": "34",
       "title": "Mein Jesus schweigt",
-      "type": "Aria",
+      "type": "Arioso",
       "subtype": "Accompagnato",
       "scene_label": {
         "nl": "Voor Kajafas",
@@ -830,7 +830,7 @@
       "volgorde": 56,
       "nba_no": "48",
       "title": "Er hat uns allen wohlgetan",
-      "type": "Aria",
+      "type": "Arioso",
       "subtype": "Accompagnato",
       "scene_label": {
         "nl": "Barabbas",
@@ -875,7 +875,7 @@
       "volgorde": 59,
       "nba_no": "51",
       "title": "Erbarm es Gott!",
-      "type": "Aria",
+      "type": "Arioso",
       "subtype": "Accompagnato",
       "scene_label": {
         "nl": "De Geseling",
@@ -950,7 +950,7 @@
       "volgorde": 64,
       "nba_no": "56",
       "title": "Ja freilich will in uns das Fleisch und Blut",
-      "type": "Aria",
+      "type": "Arioso",
       "subtype": "Accompagnato",
       "scene_label": {
         "nl": "De Kruisweg",
@@ -1010,7 +1010,7 @@
       "volgorde": 68,
       "nba_no": "59",
       "title": "Ach Golgatha, unselges Golgotha",
-      "type": "Aria",
+      "type": "Arioso",
       "subtype": "Accompagnato",
       "scene_label": {
         "nl": "Kruisiging",
@@ -1115,7 +1115,7 @@
       "volgorde": 75,
       "nba_no": "64",
       "title": "Am Abend, da es kühle war",
-      "type": "Aria",
+      "type": "Arioso",
       "subtype": "Accompagnato",
       "scene_label": {
         "nl": "De Begrafenis",
@@ -1175,7 +1175,7 @@
       "volgorde": 79,
       "nba_no": "67",
       "title": "Nun ist der Herr zur Ruh gebracht",
-      "type": "Recitativo_Chorus",
+      "type": "Arioso",
       "subtype": "Accompagnato",
       "scene_label": {
         "nl": "Slot",

@@ -66,11 +66,12 @@ export default {
     types: {
         chorus: "Chœur",
         recitative: "Récitatif",
+        arioso: "Arioso",
         aria: "Aria",
         chorale: "Choral"
     },
     sources: {
-        bible: "Texte biblique (Matthieu 26)",
+        bible: "Texte biblique (Matthieu 26-27)",
         poetry: "Poésie (Picander)",
         hymn: "Hymne / Communauté",
         choir: "Chœur / Turba"
