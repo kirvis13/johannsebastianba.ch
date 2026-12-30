@@ -1,0 +1,402 @@
+"""Renders the garden of Gethsemane at night for the /map page, using the city model of render-map.py.
+
+Around the viewpoint the coarse map model is replaced by a detailed set: olive trees with branches and
+leaves, grass, stones and terrace walls. All of that is an artist's impression, there are no figures.
+
+Scanned rocks, ground, bark, grass and shrubs come from Poly Haven (polyhaven.com, CC0) and are downloaded once.
+
+Moonlight: Matthew sets the night at Passover, so the moon is close to full. Around 22:30 at
+the start of April it stands in the south-southeast, some 50 degrees high.
+
+Usage: pip install bpy rasterio scipy pillow shapely
+       python3 scripts/render-gethsemane.py [--draft]
+"""
+import importlib
+import math
+import sys
+from pathlib import Path
+
+import bpy
+import numpy as np
+from PIL import Image
+from scipy.ndimage import gaussian_filter, map_coordinates
+from shapely.geometry import LineString, Point
+from shapely.ops import unary_union
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+city = importlib.import_module("render-map")
+kit = importlib.import_module("scene_kit")
+
+DRAFT = "--draft" in sys.argv
+SIZE = (800, 450) if DRAFT else (1920, 1080)
+SAMPLES = 24 if DRAFT else 96
+OUT = city.texture.parent.parent / "draft-gethsemane.webp" if DRAFT else city.OUT / "scene-gethsemane.webp"
+rng = np.random.default_rng(26)
+scene, G = city.scene, city.GETHSEMANE
+
+# --- Viewpoint: on the slope above the garden, looking across the Kidron valley to the temple ---
+temple = city.P(*city.PLAN["temple"])
+sight = (temple - G) / np.linalg.norm(temple - G)
+EYE_XY = G - sight * 150 + np.array([sight[1], -sight[0]]) * 6
+EYE_UP = 24  # metres above the slope, enough to look over the porticoes into the courts
+AIM = np.array([*(temple - np.array([sight[1], -sight[0]]) * 20), city.MOUNT_Z - 62])
+CENTRE, RADIUS = G + sight * 72, 300  # this circle gets the detailed set
+
+# The set can be rebuilt on a model that is still in memory
+for old in [o for o in bpy.data.objects if o.name.startswith("set-")]:
+    bpy.data.objects.remove(old, do_unlink=True)
+bpy.data.orphans_purge(do_recursive=True)
+
+
+def smooth_height(x, y):
+    return map_coordinates(city.z, [-np.asarray(y) / city.STEP, np.asarray(x) / city.STEP], order=3, mode="nearest")
+
+
+# Take the simple map trees out of the detailed area
+far_trees = []
+for g in range(6):
+    mesh = bpy.data.objects[f"trees{g}"].data
+    co = np.empty(len(mesh.vertices) * 3)
+    mesh.vertices.foreach_get("co", co)
+    co = co.reshape(-1, 3)
+    gone = (np.hypot(*(co[:, :2] - CENTRE).T) < RADIUS) | ((np.hypot(*(co[:, :2] - EYE_XY).T) < 800) & (co[:, 2] > 0))
+    far_trees.append(co[gone & (co[:, 2] > 0)][:, :2].copy())
+    co[gone, 2] = -500
+    mesh.vertices.foreach_set("co", co.ravel())
+    mesh.update()
+if len(np.concatenate(far_trees)):
+    city.far_trees = np.concatenate(far_trees)
+
+# --- Detailed ground --------------------------------------------------------------------------
+paths = unary_union([LineString(road) for road in city.ROADS])
+N, CELL = 1300, RADIUS * 2 / 1299
+px, py = np.meshgrid(CENTRE[0] + (np.arange(N) - N / 2) * CELL, CENTRE[1] + (np.arange(N) - N / 2) * CELL)
+n1, n2, n3 = (city.fbm((N, N), s, i) for i, s in enumerate(([(90, 1), (40, .6)], [(22, 1), (9, .7)], [(5, 1), (2.5, .8), (1.3, .5)]), 40))
+road_image = np.zeros((N, N))
+for road in city.ROADS:
+    dense = np.array(LineString(road).segmentize(.15).coords)
+    i, j = ((dense[:, 1] - py[0, 0]) / CELL).round().astype(int), ((dense[:, 0] - px[0, 0]) / CELL).round().astype(int)
+    ok = (i >= 0) & (i < N) & (j >= 0) & (j < N)
+    road_image[i[ok], j[ok]] = 1
+trod = gaussian_filter(road_image, 1.4 / CELL)
+trod = np.clip(trod / max(trod.max(), 1e-9) * 2.4 + .18 * n2 * (trod > .002), 0, 1)
+base = smooth_height(px, py)
+TERRACE = 2.6  # height between terrace walls
+band = (base + .5 * n1) / TERRACE
+step = np.floor(band) + np.clip((band % 1 - .80) / .20, 0, 1)
+rim = np.clip((RADIUS - np.hypot(px - CENTRE[0], py - CENTRE[1])) / 18, 0, 1)
+terraced = np.clip(rim * (1 - trod * 1.6), 0, 1)
+ground = base + (step * TERRACE - .5 * n1 - base + .5) * .55 * terraced
+ground += (.13 * n2 + .045 * n3) * (1 - .7 * trod) - .16 * trod + .4 - 1.6 * (1 - rim)
+
+
+def on_ground(x, y):
+    inside = np.hypot(x - CENTRE[0], y - CENTRE[1]) < RADIUS - 2
+    return np.where(inside, map_coordinates(ground, [(np.asarray(y) - py[0, 0]) / CELL, (np.asarray(x) - px[0, 0]) / CELL], order=1, mode="nearest"), smooth_height(x, y))
+
+
+wallness = ((band % 1 > .80) & (terraced > .55) & (n1 * .7 + n2 * .5 > -.55)).astype(float)  # with gaps where a wall has collapsed
+colour = np.full((N, N, 3), (.085, .088, .034))
+colour = city.mix(colour, (.165, .13, .072), .45 + .35 * n1 + .25 * n2)
+colour = city.mix(colour, (.20, .17, .12), gaussian_filter(wallness, 1) * .8)
+colour = city.mix(colour, (.29, .235, .16), trod)
+colour *= (1 + .16 * n3)[..., None]
+index = np.arange(N * N).reshape(N, N)
+quads = np.stack([index[:-1, :-1], index[:-1, 1:], index[1:, 1:], index[1:, :-1]], -1).reshape(-1, 4)
+
+
+def bumpy(mat, scale, strength, detail=8):
+    n, link = mat.node_tree.nodes, mat.node_tree.links
+    bump, tex = n.new("ShaderNodeBump"), n.new("ShaderNodeTexNoise")
+    tex.inputs["Scale"].default_value, tex.inputs["Detail"].default_value = scale, detail
+    bump.inputs["Strength"].default_value, bump.inputs["Distance"].default_value = strength, .12
+    link.new(n.new("ShaderNodeNewGeometry").outputs["Position"], tex.inputs["Vector"])
+    link.new(tex.outputs[0], bump.inputs["Height"])
+    link.new(bump.outputs[0], next(node for node in n if node.type == "BSDF_PRINCIPLED").inputs["Normal"])
+    return mat
+
+
+city_side = city.city_poly.union(city.new_city).union(city.Polygon(city.MOUNT)).buffer(4)
+outside_city = ~city.raster(city_side.exterior.coords, (round(city.H), round(city.W)), 1)
+
+
+def is_free(xy):
+    return outside_city[(-xy[:, 1]).astype(int), xy[:, 0].astype(int)]
+
+
+if "set-bump" not in bpy.data.materials["ground"]:
+    far = bumpy(bpy.data.materials["ground"], .35, 1, 12)
+    far["set-bump"] = True
+    vary = next(node for node in far.node_tree.nodes if node.type == "MAP_RANGE")
+    vary.inputs["To Min"].default_value, vary.inputs["To Max"].default_value = .30, .78  # the map colours are too pale from the side
+rock = bumpy(city.material("set-rock", colour=(.27, .235, .175), random=.45), 5, .9)
+earth = kit.worn("set-earth", bump=1.2, streaks=0, dirt=.3, per_block=False,
+                 scanned=(("dry_ground_rocks", 2.6, .95, .07), ("rocky_trail", 4.1, .55, .05)))
+city.add_mesh("set-ground", np.c_[px.ravel(), py.ravel(), ground.ravel()], quads, earth,
+              tints=np.clip(colour[:-1, :-1].reshape(-1, 3), 0, 1), smooth=True)
+
+
+def scatter(name, source, xy, scale, sink=0., tilt=0.):
+    """One copy of source per point, with random heading: instanced on small square faces."""
+    xy, scale = np.asarray(xy), np.broadcast_to(scale, len(xy)).astype(float)
+    a = rng.uniform(0, 2 * math.pi, len(xy))
+    centre = np.c_[xy, on_ground(xy[:, 0], xy[:, 1]) - sink * scale]
+    lean = rng.normal(0, tilt, (len(xy), 2)) if tilt else np.zeros((len(xy), 2))
+    u = np.c_[np.cos(a), np.sin(a), lean[:, 0]] * scale[:, None] / 2
+    v = np.c_[-np.sin(a), np.cos(a), lean[:, 1]] * scale[:, None] / 2
+    verts = np.stack([centre - u - v, centre + u - v, centre + u + v, centre - u + v], 1).reshape(-1, 3)
+    parent = city.add_mesh(name, verts, np.arange(len(verts)).reshape(-1, 4), rock)
+    source.parent = parent
+    parent.instance_type, parent.use_instance_faces_scale = "FACES", True
+    parent.show_instancer_for_render = False
+
+
+# --- Olive trees ------------------------------------------------------------------------------
+bark = kit.worn("set-bark", (.17, .14, .105), bump=1, streaks=0, dirt=.5, scanned=(("bark_brown_02", .9, .9, .05),))
+leaf = bpy.data.materials.new("set-leaf")
+leaf.use_nodes = True
+nodes, links = leaf.node_tree.nodes, leaf.node_tree.links
+shader = next(node for node in nodes if node.type == "BSDF_PRINCIPLED")
+shader.inputs["Roughness"].default_value = .42
+two_sided = nodes.new("ShaderNodeMix")
+two_sided.data_type = "RGBA"
+two_sided.inputs[6].default_value, two_sided.inputs[7].default_value = (.070, .090, .036, 1), (.24, .26, .19, 1)  # silvery underside
+links.new(nodes.new("ShaderNodeNewGeometry").outputs["Backfacing"], two_sided.inputs[0])
+links.new(two_sided.outputs[2], shader.inputs["Base Color"])
+
+
+def tube(points, radii, sides, verts, faces):
+    points = np.asarray(points)
+    d = np.gradient(points, axis=0)
+    d /= np.linalg.norm(d, axis=1)[:, None]
+    side = np.cross(d, [.31, .87, .12])
+    side /= np.linalg.norm(side, axis=1)[:, None]
+    up = np.cross(d, side)
+    a = np.linspace(0, 2 * math.pi, sides, endpoint=False)
+    start = sum(map(len, verts))
+    ring = points[:, None] + (side[:, None] * np.cos(a)[None, :, None] + up[:, None] * np.sin(a)[None, :, None]) * np.asarray(radii)[:, None, None]
+    verts.append(ring.reshape(-1, 3))
+    for i in range(len(points) - 1):
+        for j in range(sides):
+            k = (j + 1) % sides
+            faces.append([start + i * sides + j, start + i * sides + k, start + (i + 1) * sides + k, start + (i + 1) * sides + j])
+
+
+def olive(name, leaves_per_twig):
+    verts, faces, twigs = [], [], []
+    tall, girth, twist = rng.uniform(1.5, 2.3), rng.uniform(.34, .60), rng.uniform(1.2, 2.6) * rng.choice([-1, 1])
+    bend = rng.normal(0, .28, 2)
+    s = np.linspace(0, 1, 12)
+    for strand in range(6):  # old olive trunks look like ropes of several stems grown together
+        a = strand * math.pi / 3 + s * twist + rng.normal(0, .15)
+        r = girth * (.72 + .75 * np.exp(-s * 5) + .22 * s)
+        path = np.c_[np.cos(a) * r + bend[0] * s ** 1.5, np.sin(a) * r + bend[1] * s ** 1.5, s * tall - .35]
+        tube(path + rng.normal(0, .025, path.shape), girth * (.50 + .25 * np.exp(-s * 6)) * rng.uniform(.8, 1.2) * np.ones(12), 9, verts, faces)
+
+    def branch(start, d, length, radius, level):
+        path, p, way = [start], np.array(start), np.array(d)
+        steps = 6
+        for _ in range(steps):
+            way = way + rng.normal(0, .20, 3) + [0, 0, .06 if level < 2 else -.05]
+            way /= np.linalg.norm(way)
+            p = p + way * length / steps
+            path.append(p.copy())
+        tube(path, np.linspace(radius, radius * .5, steps + 1), 7 if level < 2 else 4, verts, faces)
+        if level >= 3:
+            twigs.append(np.array(path))
+            return
+        for k in range((5, 6, 6)[level]):
+            t = rng.uniform(.35, 1) if k else 1
+            i = min(steps, int(round(t * steps)))
+            out = way * .75 + rng.normal(0, .62, 3) + [0, 0, .12]
+            branch(path[i], out / np.linalg.norm(out), length * rng.uniform(.50, .74), radius * .5, level + 1)
+
+    top = np.array([bend[0], bend[1], tall - .5])
+    for k in range(5):
+        a = k * 2 * math.pi / 5 + rng.normal(0, .3)
+        d = np.array([math.cos(a), math.sin(a), rng.uniform(.65, 1.5)])
+        branch(top + d * [girth * .5, girth * .5, 0], d / np.linalg.norm(d), rng.uniform(1.3, 1.9), girth * .36, 0)
+    wood = city.add_mesh("set-wood-" + name, np.concatenate(verts), faces, bark, smooth=True)
+    twigs = np.array(twigs)
+    which, at = rng.integers(0, len(twigs), len(twigs) * leaves_per_twig), rng.uniform(0, 5.99, len(twigs) * leaves_per_twig)
+    lo = at.astype(int)
+    c = twigs[which, lo] + (twigs[which, lo + 1] - twigs[which, lo]) * (at - lo)[:, None] + rng.normal(0, .055, (len(at), 3))
+    u = rng.normal(0, 1, c.shape) + [0, 0, .15]
+    u /= np.linalg.norm(u, axis=1)[:, None]
+    v = np.cross(u, rng.normal(0, 1, c.shape))
+    v /= np.linalg.norm(v, axis=1)[:, None]
+    long_, wide = rng.uniform(.045, .075, (len(at), 1)), .013 * math.sqrt(90 / leaves_per_twig)
+    quad = np.stack([c - u * long_, c + v * wide, c + u * long_, c - v * wide], 1).reshape(-1, 3)
+    crown = city.add_mesh("set-crown-" + name, quad, np.arange(len(quad)).reshape(-1, 4), leaf)
+    return wood, crown, len(twigs)
+
+
+grove = []
+clear = Point(*EYE_XY).buffer(9).union(paths.buffer(3.2)).union(LineString([EYE_XY, EYE_XY + sight * 30]).buffer(5))
+for _ in range(16000):
+    p = CENTRE + rng.uniform(-RADIUS, RADIUS, 2)
+    away = np.linalg.norm(p - G)
+    if np.linalg.norm(p - CENTRE) > RADIUS - 4 or rng.random() > (1 if away < 48 else .16) or clear.contains(Point(*p)) or not is_free(p[None])[0]:
+        continue
+    if all(np.linalg.norm(p - q) > (6.6 if away < 48 else 8.5) for q in grove):
+        grove.append(p)
+outside = city.far_trees[np.hypot(*(city.far_trees - CENTRE).T) > RADIUS]
+grove = np.concatenate([grove, outside])
+kinds = rng.integers(0, 5, len(grove))
+sizes = rng.uniform(.85, 1.3, len(grove))
+for k in range(5):
+    wood, crown, count = olive(str(k), 60 if DRAFT else 90)
+    for part, source in (("wood", wood), ("crown", crown)):
+        state = rng.bit_generator.state  # same heading for trunk and crown
+        scatter(f"set-{part}-at-{k}", source, grove[kinds == k], sizes[kinds == k])
+        if part == "wood":
+            rng.bit_generator.state = state
+print("olive trees", len(grove), "twigs", count)
+
+# --- Stones, terrace walls and grass ----------------------------------------------------------
+stones = [o for name, tint in (("namaqualand_boulder_02", (1.5, 1.32, 1.1)), ("namaqualand_boulder_03", (1.15, 1.05, .92)), ("boulder_01", (1.45, 1.3, 1.08)))
+          for o in kit.scans(name, .35, tint)][:3]
+for s in stones:  # to a width of one metre, so the sizes below are real sizes
+    co = np.empty(len(s.data.vertices) * 3)
+    s.data.vertices.foreach_get("co", co)
+    co = co.reshape(-1, 3)
+    co = (co - [*co[:, :2].mean(0), np.quantile(co[:, 2], .3)]) / np.ptp(co[:, :2], axis=0).max()
+    s.data.vertices.foreach_set("co", co.ravel())
+    s.data.update()
+    s.location, s.rotation_euler, s.scale = (0, 0, 0), (0, 0, 0), (1, 1, 1)
+    scene.collection.objects.link(s)
+spots = np.argwhere(wallness > 0)
+spots = spots[rng.random(len(spots)) < .34]
+wall_xy = np.c_[px[0, spots[:, 1]], py[spots[:, 0], 0]] + rng.uniform(-.15, .15, (len(spots), 2))
+loose = CENTRE + rng.uniform(-RADIUS, RADIUS, (26000, 2))
+loose = loose[np.hypot(*(loose - CENTRE).T) < RADIUS - 6]
+free = np.concatenate([is_free(wall_xy), is_free(loose)])
+everywhere = np.concatenate([wall_xy, loose])
+size = np.concatenate([rng.uniform(.28, .62, len(wall_xy)), np.clip(rng.lognormal(-2.0, .6, len(loose)), .05, 1.1)])
+everywhere, size = everywhere[free], size[free]
+kind = rng.integers(0, 3, len(everywhere))
+for k in range(3):
+    scatter(f"set-stones-at-{k}", stones[k], everywhere[kind == k], size[kind == k], sink=.08, tilt=.25)
+
+# Low scrub on the open slopes
+far = CENTRE + rng.uniform(-RADIUS, RADIUS, (11000, 2))
+far = far[(np.hypot(*(far - CENTRE).T) < RADIUS - 5) & is_free(far)]
+patchy = map_coordinates(n1 + n2, [(far[:, 1] - py[0, 0]) / CELL, (far[:, 0] - px[0, 0]) / CELL], order=1)
+scrub_xy = far[(patchy + rng.normal(0, .9, len(far)) > .9) & (map_coordinates(trod, [(far[:, 1] - py[0, 0]) / CELL, (far[:, 0] - px[0, 0]) / CELL], order=1) < .2)]
+
+away = rng.uniform(0, 1, 120000) ** .6 * 130
+turn = rng.uniform(0, 2 * math.pi, len(away))
+tufts = EYE_XY + sight * 45 + np.c_[np.cos(turn), np.sin(turn)] * away[:, None]
+tufts = tufts[np.hypot(*(tufts - CENTRE).T) < RADIUS - 8]
+i, j = ((tufts[:, 1] - py[0, 0]) / CELL).astype(int).clip(0, N - 1), ((tufts[:, 0] - px[0, 0]) / CELL).astype(int).clip(0, N - 1)
+tufts = tufts[(trod[i, j] < .25) & (wallness[i, j] < .5) & (n2[i, j] + rng.normal(0, .8, len(i)) > -.5)]
+tufts_ = [o for o in kit.scans("grass_medium_01", .75, (1.2, 1.2, .75)) if "tiny" not in o.name] + kit.scans("grass_medium_02", .8, (1.35, 1.25, .9))
+kind = rng.integers(0, len(tufts_), len(tufts))
+for k, source in enumerate(tufts_):
+    scene.collection.objects.link(source)
+    source.location = (0, 0, 0)
+    scatter(f"set-grass-at-{k}", source, tufts[kind == k], rng.uniform(.8, 2.0, (kind == k).sum()), sink=.02, tilt=.08)
+bushes = kit.scans("searsia_burchellii", .7, (1.0, 1.0, .8)) + kit.scans("searsia_lucida", .7, (.92, .92, .78))[:5]
+for k, source in enumerate(bushes):
+    scene.collection.objects.link(source)
+    source.location = (0, 0, 0)
+    here = scrub_xy[k::len(bushes)]
+    scatter(f"set-bushes-at-{k}", source, here, np.clip(rng.lognormal(-.45, .35, len(here)), .3, 1.3), sink=.05, tilt=.05)
+
+# Farm buildings of the map model that stand inside the detailed set
+mesh = bpy.data.objects["houses"].data
+co = np.empty(len(mesh.vertices) * 3)
+mesh.vertices.foreach_get("co", co)
+co = co.reshape(-1, 3)
+co[np.hypot(*(co[:, :2] - city.GETHSEMANE).T) < 90, 2] = -500
+mesh.vertices.foreach_set("co", co.ravel())
+mesh.update()
+
+# --- Masonry on walls and houses, lamps in the city, the fire on the altar -----------------------
+kit.courses()
+kit.city_lamps(sight, rng)
+kit.temple_front()
+
+# --- Moonlight and camera ---------------------------------------------------------------------
+moon = city.sun
+azimuth, altitude = math.radians(152), math.radians(50)
+moon.rotation_euler = (math.pi / 2 - altitude, 0, math.pi - azimuth)
+moon.data.energy, moon.data.angle, moon.data.color = 4.4, math.radians(.53), (.50, .70, 1)
+sky = city.background
+sky.inputs[0].default_value, sky.inputs[1].default_value = (.16, .27, .55, 1), .10
+camera = city.camera
+eye = np.array([*EYE_XY, on_ground(EYE_XY[:1], EYE_XY[1:])[0] + EYE_UP])
+camera.data.type, camera.data.lens, camera.data.clip_start, camera.data.clip_end = "PERSP", 31, .3, 12000
+direction = AIM - eye
+camera.location = eye
+camera.rotation_euler = (math.atan2(np.hypot(*direction[:2]), -direction[2]), 0, math.atan2(-direction[0], direction[1]))
+scene.render.resolution_x, scene.render.resolution_y = SIZE
+scene.cycles.samples, scene.cycles.max_bounces = SAMPLES, 4
+scene.view_settings.exposure = .95
+scene.view_settings.look = "AgX - High Contrast"
+layer = scene.view_layers[0]
+
+
+def render(name):
+    scene.render.filepath = str(city.texture.parent / f"{name}.png")
+    bpy.ops.render.render(write_still=True)
+    return np.asarray(Image.open(scene.render.filepath).convert("RGB")).astype(float) / 255
+
+
+scene.render.film_transparent, scene.render.image_settings.color_mode = False, "RGB"
+beauty = render("scene")
+
+# Distance to the camera, rendered as brightness: used for night haze and to find the sky
+probe = bpy.data.materials.new("set-distance")
+probe.use_nodes = True
+n, link = probe.node_tree.nodes, probe.node_tree.links
+n.clear()
+emit, divide = n.new("ShaderNodeEmission"), n.new("ShaderNodeMath")
+divide.operation, divide.inputs[1].default_value = "DIVIDE", 1500
+link.new(n.new("ShaderNodeCameraData").outputs["View Distance"], divide.inputs[0])
+link.new(divide.outputs[0], emit.inputs["Color"])
+link.new(emit.outputs[0], n.new("ShaderNodeOutputMaterial").inputs["Surface"])
+layer.material_override = probe
+settings = scene.view_settings
+keep = settings.view_transform, settings.look, settings.exposure, sky.inputs[1].default_value
+settings.look = "None"
+settings.view_transform, settings.look, settings.exposure = "Raw", "None", 0
+sky.inputs[0].default_value, sky.inputs[1].default_value = (1, 1, 1, 1), 1
+scene.cycles.samples, scene.cycles.use_denoising = 16, False
+away = render("distance")[..., 0]
+layer.material_override = None
+settings.look = "None"
+settings.view_transform, settings.look, settings.exposure = keep[:3]
+scene.cycles.use_denoising = True
+
+h, w = away.shape
+unit = w / 1920
+heaven = np.clip((away - .985) / .015, 0, 1)
+
+
+def under_moon(beauty):
+    rise = np.linspace(0, 1, h)[:, None]
+    night = np.array([.030, .052, .115]) + (np.array([.16, .205, .30]) - [.030, .052, .115]) * np.clip(rise / .42, 0, 1)[..., None] ** 1.8
+    night = np.broadcast_to(night, (h, w, 3)).copy()
+    stars = np.zeros((h, w, 3))
+    for _ in range(420):
+        y, x = int(rng.uniform(0, h * .5)), int(rng.uniform(0, w))
+        stars[y, x] = min(1, .10 + rng.pareto(2.6) * .22) * np.array([1, rng.uniform(.88, 1), rng.uniform(.82, 1.1)])
+    stars = np.stack([gaussian_filter(stars[..., k], .85 * max(unit, .6)) * (7.5 if unit > .6 else 3) for k in range(3)], -1)
+    night += stars * (1 - np.clip(rise / .42, 0, 1))[..., None]
+    haze = 1 - np.exp(-np.clip(away * 1500 - 180, 0, None) / 2600)
+    image = beauty + (np.array([.15, .195, .29]) - beauty) * haze[..., None]
+    image = image * (1 - heaven[..., None]) + night * heaven[..., None]
+    warmth = np.clip((image[..., 0] - image[..., 2]) * 3.5 + .25, 0, 1)[..., None]
+    image = np.clip(image, 0, 1) ** 1.18 * (np.array([.85, .95, 1.11]) + (np.array([1.12, 1.02, .92]) - [.85, .95, 1.11]) * warmth)
+    bright = np.clip(image - .62, 0, 1)
+    image += np.stack([gaussian_filter(bright[..., k], 9 * unit) for k in range(3)], -1) * 1.1  # glow around lamps and fire
+    return image
+
+
+image = under_moon(beauty)
+yy, xx = np.mgrid[-1:1:h * 1j, -1:1:w * 1j]
+image *= (1 - .22 * np.clip(xx ** 2 * .7 + yy ** 2 * .6 - .25, 0, 1))[..., None]
+image += rng.normal(0, .006, (h, w, 1))
+Image.fromarray((np.clip(image, 0, 1) * 255).astype("uint8")).save(OUT, quality=82, method=6)
+print(OUT, OUT.stat().st_size)

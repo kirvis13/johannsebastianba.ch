@@ -170,6 +170,27 @@ test('browser', { concurrency: 4 }, async t => {
             }
         }),
 
+        t.test('the map plays a 360 degree walk there and back', async t => {
+            const videos = [];
+            const page = await open(t, '/map?scene=10', {
+                viewport: { width: 1280, height: 800 },
+                intercept: request => { if (request.url().endsWith('.mp4')) videos.push(new URL(request.url()).pathname); },
+            });
+            await page.waitForSelector('aside figure button');
+            assert.deepEqual(videos, [], 'the video loads only when the walk is opened');
+            await page.click('aside figure button');
+            const at = min => page.waitForFunction(m => Number(document.querySelector('input[type="range"]')?.value) > m, { timeout: 25000 }, min);
+            const press = text => page.evaluate(label => [...document.querySelectorAll('button')].find(b => b.innerText === label).click(), text);
+            await page.waitForSelector('input[type="range"]');
+            await press('Walk');
+            await at(0.1);
+            await press('Walk back');
+            await page.waitForFunction(() => Number(document.querySelector('input[type="range"]').value) < 0.05, { timeout: 25000 });
+            assert.deepEqual(videos, ['/videos/walk-street-there.mp4', '/videos/walk-street-back.mp4']);
+            assert.match(page.url(), /scene=10$/);
+            assert.deepEqual(page.errors, []);
+        }),
+
         t.test('a failed download can be retried', async t => {
             let fail = true;
             const page = await open(t, '/concert', {
@@ -187,7 +208,7 @@ test('every prerendered page has its own head tags', () => {
     const { chapters } = JSON.parse(readFileSync(`${DIST}/data/index.json`, 'utf-8'));
     const sitemap = readFileSync(`${DIST}/sitemap.xml`, 'utf-8');
     const urls = [...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map(m => new URL(m[1]));
-    assert.equal(urls.length, chapters.length + 5);
+    assert.equal(urls.length, chapters.length + 6);
     for (const { href, pathname } of urls) {
         const html = readFileSync(`${DIST}${pathname}/index.html`, 'utf-8');
         assert.deepEqual([...html.matchAll(/rel="canonical" href="([^"]*)"/g)].map(m => m[1]), [href], pathname);

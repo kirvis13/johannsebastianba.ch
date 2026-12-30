@@ -19,7 +19,7 @@ const NOT_FOUND = '/404';
 function buildRoutes() {
     const { chapters } = JSON.parse(readFileSync(join(DIST_DIR, 'data/index.json'), 'utf-8'));
     const chapterRoutes = chapters.map(c => `/play/${titleToSlug(c.title)}`);
-    return ['/', '/discover', '/story', '/about', '/concert', '/colophon', ...chapterRoutes, NOT_FOUND];
+    return ['/', '/discover', '/story', '/map', '/about', '/concert', '/colophon', ...chapterRoutes, NOT_FOUND];
 }
 
 function outputPath(route) {
@@ -111,6 +111,7 @@ function generateSitemap() {
         { loc: '/', priority: '1.0', changefreq: 'monthly' },
         { loc: '/discover', priority: '0.9', changefreq: 'monthly' },
         { loc: '/story', priority: '0.9', changefreq: 'monthly' },
+        { loc: '/map', priority: '0.9', changefreq: 'monthly' },
         { loc: '/about', priority: '0.7', changefreq: 'monthly' },
         { loc: '/colophon', priority: '0.5', changefreq: 'yearly' },
     ];
