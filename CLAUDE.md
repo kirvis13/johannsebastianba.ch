@@ -59,6 +59,7 @@ src/
 │   ├── MiniPlayer.jsx       # Fragment player used on DiscoverPage
 │   ├── Layout.jsx
 │   ├── SEO.jsx
+│   ├── SideBySideLyrics.jsx # German and translation, line by line on shared rows
 │   ├── LoadError.jsx        # Error message with retry button
 │   └── SourceModal.jsx
 ├── pages/
@@ -75,6 +76,7 @@ src/
     ├── chapterData.js       # Cached loading of index.json and details
     ├── useChapterDetails.js # Hook: texts for one chapter, with error + retry
     ├── playbackPosition.js  # Remembers the video position per browser tab
+    ├── getTrivia.js        # All trivia of a chapter in one language
     ├── parseLyrics.js       # Splits lyrics into { speaker, content } segments
     └── slugify.js           # titleToSlug — single source of truth, also used by scripts/prerender.js
 
@@ -167,7 +169,7 @@ One file per language (`en.js`, `nl.js`, `fr.js`, `de.js`), combined in `index.j
 }
 ```
 
-The Dutch lyrics are the translation by Ria van Hengel (eduardvanhengel.nl): free for non-commercial use with attribution, credited in the colophon. Do not edit her wording. Speakers must follow the German lyrics segment by segment, because the app shows them side by side.
+The Dutch lyrics are the translation by Ria van Hengel (eduardvanhengel.nl): free for non-commercial use with attribution, credited in the colophon. Do not edit her wording. Speakers must follow the German lyrics segment by segment, because the app shows them side by side. Within a segment every translation needs the same line breaks as the German, because each line shares a row with its translation. In texts, refer to movements by NBA number (`nr. 37`), never by file number.
 
 Note: `de` only has `lyrics`. `nl` has the most complete content (trivia, interpretation).
 

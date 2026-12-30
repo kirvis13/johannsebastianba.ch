@@ -11,15 +11,20 @@
             "trivia": [
                 {
                     "category": "architectuur",
-                    "fact": "Bach gebruikt deze koraalmelodie twee keer in de Matthäus-Passion. In deel 44 klinkt op dezelfde melodie de vraag 'Wer hat dich so geschlagen?' (Wie heeft u zo geslagen?). Het antwoord is hier al gegeven: 'Ich bin's', ik ben het."
+                    "fact": "Bach gebruikt deze koraalmelodie twee keer in de Matthäus-Passion. In nr. 37 klinkt op dezelfde melodie de vraag 'Wer hat dich so geschlagen?' (Wie heeft u zo geslagen?). Het antwoord is hier al gegeven: 'Ich bin's', ik ben het."
                 }
             ]
         },
         "en": {
-            "lyrics": "'Tis I, I should be doing penance,\nbound hand and foot in hell.\nThe scourges and the bonds\nand what thou hast endured,\nmy soul has earned that.",
+            "lyrics": "'Tis I, I should be doing penance,\nbound hand and foot\nin hell.\nThe scourges and the bonds\nand what thou hast endured,\nmy soul has earned that.",
             "modern": "",
             "interpretation": "The believer's direct answer to the disciples' question. Not 'is it I?', but 'it is I'. We are all guilty.",
-            "trivia": []
+            "trivia": [
+                {
+                    "category": "architecture",
+                    "fact": "Bach uses this chorale melody twice in the St Matthew Passion. In no. 37 it carries the question 'Wer hat dich so geschlagen' (Who has struck you so?). The answer has already been given here: 'Ich bin's', it is I."
+                }
+            ]
         },
         "fr": {
             "lyrics": "C'est moi ! Je devrais expier\nPieds et poings liés\nLiés en enfer.\nLes fouets et les liens,\nEt tout ce que tu as supporté,\nVoilà ce qu'a mérité mon âme.",
@@ -30,8 +35,8 @@
             "melody_origin": "Heinrich Isaac (ca. 1490)",
             "text_origin": "Paul Gerhardt (1647)",
             "info": {
-                "nl": "De melodie was oorspronkelijk het wereldlijke afscheidslied 'Innsbruck, ich muss dich lassen'. Bach gebruikt haar nog een keer in deel 44, 'Wer hat dich so geschlagen'.",
-                "en": "The melody was originally the secular farewell song 'Innsbruck, I must leave thee'. Bach uses it once more in part 44, 'Wer hat dich so geschlagen'."
+                "nl": "De melodie was oorspronkelijk het wereldlijke afscheidslied 'Innsbruck, ich muss dich lassen'. Bach gebruikt haar nog een keer in nr. 37, 'Wer hat dich so geschlagen'.",
+                "en": "The melody was originally the secular farewell song 'Innsbruck, I must leave thee'. Bach uses it once more in no. 37, 'Wer hat dich so geschlagen'."
             }
         }
     }

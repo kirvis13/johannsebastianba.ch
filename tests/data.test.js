@@ -65,3 +65,20 @@ test('all translations follow the German lyrics speaker by speaker', () => {
         LANGUAGES.forEach(l => assert.deepEqual(speakers(l), speakers('de'), `${id}: ${l}`));
     }
 });
+
+test('all translations have the same number of lines as the German lyrics', () => {
+    for (const { id } of chapters) {
+        const { content } = readJson(`details/${id}.json`);
+        const lines = l => parseLyrics(content[l].lyrics).map(s => s.content.trim().split('\n').length);
+        LANGUAGES.forEach(l => assert.deepEqual(lines(l), lines('de'), `${id}: ${l}`));
+    }
+});
+
+test('texts refer to movements by the NBA number shown in the app', () => {
+    // "Part 1" and "Part 2" are the halves of the Passion; higher numbers would be file numbers
+    const fileNumber = /\b(deel|part|partie|teil)[ _](?!0?[12]\b)\d+/i;
+    for (const { id } of chapters) {
+        const { content } = readJson(`details/${id}.json`);
+        assert.doesNotMatch(JSON.stringify(content), fileNumber, id);
+    }
+});

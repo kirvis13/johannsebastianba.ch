@@ -3,7 +3,9 @@ import { ChevronLeft, ChevronRight, Menu, X, ArrowLeft } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import SEO from '../components/SEO';
 import LoadError from '../components/LoadError';
+import SideBySideLyrics from '../components/SideBySideLyrics';
 import { parseLyrics } from '../utils/parseLyrics';
+import { getTrivia } from '../utils/getTrivia';
 import { loadDetails } from '../utils/chapterData';
 import { useChapterDetails } from '../utils/useChapterDetails';
 
@@ -116,40 +118,32 @@ const ConcertPage = ({ chapters, currentChapter, setCurrentChapter }) => {
     const localizedContent = details?.content?.[language] || details?.content?.nl;
 
     // Trivia Logic: Only show if current language has trivia
-    const triviaData = localizedContent?.trivia;
+    const triviaData = getTrivia(details, language, { fallback: false });
 
-
-
-    // MEMOIZATION OPTIMIZATION:
-    const combinedSegments = useMemo(() => {
-        const germanSegments = parseLyrics(germanContent?.lyrics || details?.german);
-        const localizedSegments = parseLyrics(localizedContent?.lyrics || details?.content?.nl?.lyrics || details?.dutch);
-
-        return germanSegments.map((gerSeg, index) => {
-            const locSeg = localizedSegments[index] || {};
-            return { gerSeg, locSeg };
-        });
-    }, [germanContent, localizedContent, details]);
+    const germanSegments = useMemo(() => parseLyrics(germanContent?.lyrics), [germanContent]);
+    const localizedSegments = useMemo(
+        () => parseLyrics(localizedContent?.lyrics || details?.content?.nl?.lyrics),
+        [localizedContent, details]
+    );
 
     // --- Render Helpers ---
-    const renderTextColumn = (segments, isGerman) => (
+    const germanClass = 'text-lg leading-relaxed text-gray-200';
+    const localizedClass = 'text-lg leading-relaxed text-white/70 italic font-serif';
+
+    const renderTextColumn = (segments, textClass) => (
         <div className="space-y-6">
-            {segments.map((seg, i) => {
-                const { gerSeg, locSeg } = seg;
-                const activeSeg = isGerman ? gerSeg : locSeg;
-                return (
-                    <div key={i} className="mb-4">
-                        {activeSeg.speaker && (
-                            <div className="text-mp-gold uppercase text-xs tracking-widest font-bold opacity-80 mb-1">
-                                {activeSeg.speaker}
-                            </div>
-                        )}
-                        <div className={`whitespace-pre-line text-lg leading-relaxed ${isGerman ? 'text-gray-200' : 'text-white/70 italic font-serif'}`}>
-                            {activeSeg.content}
+            {segments.map((segment, i) => (
+                <div key={i} className="mb-4">
+                    {segment.speaker && (
+                        <div className="text-mp-gold uppercase text-xs tracking-widest font-bold opacity-80 mb-1">
+                            {segment.speaker}
                         </div>
+                    )}
+                    <div className={`whitespace-pre-line ${textClass}`}>
+                        {segment.content}
                     </div>
-                );
-            })}
+                </div>
+            ))}
         </div>
     );
 
@@ -234,34 +228,33 @@ const ConcertPage = ({ chapters, currentChapter, setCurrentChapter }) => {
                     {failed && <LoadError onRetry={retry} />}
                     {/* Portrait View (Tabs content) */}
                     <div className="landscape:hidden pb-24">
-                        {activeTab === 'de' ? (
-                            <>
-                                {renderTextColumn(combinedSegments, true)}
-                                <TriviaSection trivia={triviaData} t={t} />
-                            </>
-                        ) : (
-                            <>
-                                {renderTextColumn(combinedSegments, false)}
-                                <TriviaSection trivia={triviaData} t={t} />
-                            </>
-                        )}
+                        {activeTab === 'de'
+                            ? renderTextColumn(germanSegments, germanClass)
+                            : renderTextColumn(localizedSegments, localizedClass)}
+                        <TriviaSection trivia={triviaData} t={t} />
                     </div>
 
                     {/* Landscape View (Side-by-Side) */}
-                    <div className="hidden landscape:grid grid-cols-2 gap-8 h-full pb-24 pt-4 relative">
+                    <div className="hidden landscape:block h-full pb-24 pt-4 relative">
                         {/* Hidden Home Button for Landscape (Absolute Top Left) */}
                         <a href="/" className="absolute top-0 left-0 p-2 hover:bg-white/10 rounded-full text-mp-gold z-20 opacity-50 hover:opacity-100">
                             <ArrowLeft size={20} />
                         </a>
 
-                        <div>
-                            <h3 className="text-mp-gold text-xs uppercase tracking-widest mb-4 border-b border-white/10 pb-2 sticky top-0 bg-mp-dark z-10 pl-8">{t('ui.original')}</h3>
-                            {renderTextColumn(combinedSegments, true)}
+                        <div className="grid grid-cols-2 gap-x-8 mb-4 sticky top-0 bg-mp-dark z-10">
+                            <h3 className="text-mp-gold text-xs uppercase tracking-widest border-b border-white/10 pb-2 pl-8">{t('ui.original')}</h3>
+                            <h3 className="text-mp-gold text-xs uppercase tracking-widest border-b border-white/10 pb-2">{t('ui.translation')}</h3>
                         </div>
-                        <div>
-                            <h3 className="text-mp-gold text-xs uppercase tracking-widest mb-4 border-b border-white/10 pb-2 sticky top-0 bg-mp-dark z-10">{t('ui.translation')}</h3>
-                            {renderTextColumn(combinedSegments, false)}
-                            <TriviaSection trivia={triviaData} t={t} />
+                        <SideBySideLyrics
+                            german={germanSegments}
+                            localized={localizedSegments}
+                            germanClass={germanClass}
+                            localizedClass={localizedClass}
+                        />
+                        <div className="grid grid-cols-2 gap-x-8">
+                            <div className="col-start-2">
+                                <TriviaSection trivia={triviaData} t={t} />
+                            </div>
                         </div>
                     </div>
                 </div>

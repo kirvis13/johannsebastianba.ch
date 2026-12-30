@@ -8,13 +8,7 @@
         "nl": {
             "lyrics": "Als ik eens het leven moet verlaten,\nverlaat u mij dan niet,\nals ik moet sterven,\nverschijnt u dan.\nAls mijn hart\nhet allerbangst is,\ntrek mij dan weg uit mijn angsten\nkrachtens uw angst en pijn.",
             "modern": "Als ik ooit moet sterven, ga dan niet bij me weg. Als ik bang ben voor de dood, kom dan naar me toe en troost me met uw eigen lijden.",
-            "interpretation": "Direct na de dood van Jezus zingt de gemeente dit koraal. Opnieuw klinkt de melodie van 'O Haupt voll Blut und Wunden', maar nu in een sfeer van transcendentie en aanvaarding. Het is een gebed om steun in ons eigen stervensuur.",
-            "trivia": [
-                {
-                    "category": "architectuur",
-                    "fact": "Dit is de laatste en laagste van de vijf keer dat deze melodie klinkt. Het koraal staat in a-klein (geen voortekens), maar eindigt op een E-groot-akkoord. Daardoor klinkt het slot open, als een vraag."
-                }
-            ]
+            "interpretation": "Direct na de dood van Jezus zingt de gemeente dit koraal. Opnieuw klinkt de melodie van 'O Haupt voll Blut und Wunden', maar nu in een sfeer van transcendentie en aanvaarding. Het is een gebed om steun in ons eigen stervensuur."
         },
         "en": {
             "lyrics": "When I one day must depart,\nPart not thou from me,\nWhen I must suffer death,\nThen come thou forth!\nWhen I am most anxious\nAbout my heart,\nThen snatch me from my fears\nBy virtue of thy fear and pain!",
@@ -25,14 +19,14 @@
             {
                 "category": "Melody",
                 "fact": {
-                    "nl": "Dit is de vijfde en laatste keer dat deze melodie (Hassler) klinkt. Bach harmoniseert hem hier op een manier die 'onaf' klinkt, alsof de dood niet het einde is maar een overgang.",
-                    "en": "This is the fifth and final time this melody (Hassler) is heard. Bach harmonizes it here in a way that sounds 'unfinished', as if death is not the end but a transition.",
-                    "de": "Dies ist das fünfte und letzte Mal, dass diese Melodie erklingt. Bach harmonisiert sie hier so, dass sie 'unvollendet' klingt, als sei der Tod nicht das Ende, sondern ein Übergang."
+                    "nl": "Dit is de vijfde, laatste en laagste keer dat deze melodie van Hassler klinkt. Het koraal staat in a-klein (geen voortekens), maar eindigt op een E-groot-akkoord. Daardoor klinkt het slot 'onaf', alsof de dood niet het einde is maar een overgang.",
+                    "en": "This is the fifth, final and lowest time this melody by Hassler is heard. The chorale is in A minor (no sharps or flats) but ends on an E major chord. That makes the close sound 'unfinished', as if death is not the end but a transition.",
+                    "de": "Dies ist das fünfte, letzte und tiefste Mal, dass diese Melodie von Hassler erklingt. Der Choral steht in a-Moll, endet aber auf einem E-Dur-Akkord. So klingt der Schluss 'unvollendet', als sei der Tod nicht das Ende, sondern ein Übergang."
                 }
             }
         ],
         "fr": {
-            "lyrics": "A     Quand une fois je devrai prendre congé,\n      Ne prends pas congé de moi !\nB     Quand je devrai subir la mort,\n      Viens à mon aide !\nQuand la douleur la plus extrême\nMe serrera le cœur,\nArrache-moi à mes angoisses\nPar la force de ton angoisse et de ta douleur !"
+            "lyrics": "Quand une fois je devrai prendre congé,\nNe prends pas congé de moi !\nQuand je devrai subir la mort,\nViens à mon aide !\nQuand la douleur la plus extrême\nMe serrera le cœur,\nArrache-moi à mes angoisses\nPar la force de ton angoisse et de ta douleur !"
         }
     }
 }
