@@ -503,6 +503,32 @@ def scatter(name, source, at, scale, sink=0., tilt=0.):
     parent.show_instancer_for_render = False
 
 
+def haze(clear, reach, colour):
+    """Haze in the surfaces themselves, from this distance on, so that a frame of a video needs no second render."""
+    for material in bpy.data.materials:
+        if not material.node_tree:
+            continue
+        n, link = material.node_tree.nodes, material.node_tree.links
+        end = next((o for o in n if o.type == "OUTPUT_MATERIAL" and o.is_active_output), None)
+        if not end or not end.inputs["Surface"].links:
+            continue
+        surface = end.inputs["Surface"].links[0].from_socket
+        ray, amount, air, mix = (n.new("ShaderNode" + k) for k in ("LightPath", "Math", "Emission", "MixShader"))
+        view, power, less = n.new("ShaderNodeCameraData"), n.new("ShaderNodeMath"), n.new("ShaderNodeMath")
+        less.operation, less.inputs[1].default_value = "SUBTRACT", clear
+        link.new(view.outputs["View Distance"], less.inputs[0])
+        power.operation, power.inputs[0].default_value = "POWER", math.exp(-1 / reach)
+        link.new(less.outputs[0], power.inputs[1])
+        amount.operation, amount.use_clamp = "SUBTRACT", True
+        link.new(ray.outputs["Is Camera Ray"], amount.inputs[0])
+        link.new(power.outputs[0], amount.inputs[1])
+        air.inputs["Color"].default_value = (*colour, 1)
+        link.new(amount.outputs[0], mix.inputs["Fac"])
+        link.new(surface, mix.inputs[1])
+        link.new(air.outputs[0], mix.inputs[2])
+        link.new(mix.outputs[0], end.inputs["Surface"])
+
+
 def distance(reach):
     """Distance to the camera as an image, 0 to 1 at reach metres and beyond: for haze."""
     probe, n, link, shader = nodes_of("set-distance")

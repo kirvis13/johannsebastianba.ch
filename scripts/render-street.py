@@ -857,28 +857,7 @@ scene.render.film_transparent = False
 scene.view_settings.view_transform, scene.view_settings.look, scene.view_settings.exposure = "AgX", "AgX - Medium High Contrast", 0
 scene.render.image_settings.color_mode = "RGB"
 if WALK:
-    for material in bpy.data.materials:  # haze in the surfaces themselves, so a frame needs no second render
-        if not material.node_tree:
-            continue
-        n, link = material.node_tree.nodes, material.node_tree.links
-        end = next((o for o in n if o.type == "OUTPUT_MATERIAL" and o.is_active_output), None)
-        if not end or not end.inputs["Surface"].links:
-            continue
-        surface = end.inputs["Surface"].links[0].from_socket
-        ray, amount, air, mix = (n.new("ShaderNode" + k) for k in ("LightPath", "Math", "Emission", "MixShader"))
-        view, power, less = n.new("ShaderNodeCameraData"), n.new("ShaderNodeMath"), n.new("ShaderNodeMath")
-        less.operation, less.inputs[1].default_value = "SUBTRACT", 60
-        link.new(view.outputs["View Distance"], less.inputs[0])
-        power.operation, power.inputs[0].default_value = "POWER", math.exp(-1 / 1300)
-        link.new(less.outputs[0], power.inputs[1])
-        amount.operation, amount.use_clamp = "SUBTRACT", True
-        link.new(ray.outputs["Is Camera Ray"], amount.inputs[0])
-        link.new(power.outputs[0], amount.inputs[1])
-        air.inputs["Color"].default_value = (.20, .205, .215, 1)
-        link.new(amount.outputs[0], mix.inputs["Fac"])
-        link.new(surface, mix.inputs[1])
-        link.new(air.outputs[0], mix.inputs[2])
-        link.new(mix.outputs[0], end.inputs["Surface"])
+    kit.haze(60, 1300, (.20, .205, .215))
     scene.render.use_persistent_data = True  # only the camera moves
     scene.render.image_settings.file_format, scene.render.image_settings.quality = "JPEG", 95
     for n in [n for n in range(1, len(PATH) + 1) if not any(a.startswith("--only=") for a in sys.argv) or n in ONLY]:

@@ -4,34 +4,42 @@ Seen from the floor of the old quarry towards the south, with the city wall and 
 The rock is the end of a tongue of land; to its east the quarry goes down in steps (sources: see render-map.py).
 The site, the height of the rock, the wall and the towers come from the city model of render-map.py and are
 estimates. The shape of the rock face, the plants and the three empty crosses are an artist's impression:
-the rock is dressed with scans of real rock faces from elsewhere. There are no figures.
+the rock is made by rock.py as bedded limestone. There are no figures.
 
 Scanned rocks, plants, surfaces and the photographed sky come from Poly Haven (polyhaven.com, CC0) and are
 downloaded once.
 
-Usage: pip install bpy rasterio scipy pillow shapely
+Usage: pip install bpy rasterio scipy pillow shapely scikit-image
        python3 scripts/render-golgotha.py [--draft]
+       python3 scripts/render-golgotha.py --walk=FOLDER [--draft] [--gpu] [--only=1,120]
+
+With --walk it writes the frames of a 360 degree video instead (walk-0001.jpg and on): twelve metres along the path
+towards the rock, at 1.2 m/s and 24 frames a second.
 """
 import ctypes
 import gc
 import importlib
 import math
 import sys
+import time
 from pathlib import Path
 
 import bpy
 import numpy as np
 from mathutils import Euler
 from PIL import Image
-from scipy.ndimage import gaussian_filter, map_coordinates
+from scipy.ndimage import gaussian_filter, map_coordinates, maximum_filter
 from shapely.geometry import LineString, Point
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 city = importlib.import_module("render-map")
+import rock as limestone  # noqa: E402
 kit = importlib.import_module("scene_kit")
 from scene_kit import LIMESTONE, Mesh, box, masonry, merlons, rng, scans, scatter, shift_down, turned, worn  # noqa: E402
 
 DRAFT = "--draft" in sys.argv
+WALK = next((Path(a[7:]) for a in sys.argv if a.startswith("--walk=")), None)
+ONLY = [int(n) for a in sys.argv if a.startswith("--only=") for n in a[7:].split(",")]
 SIZE, SAMPLES = ((960, 540), 24) if DRAFT else ((1920, 1080), 96)
 OUT = city.texture.parent.parent / "draft-golgotha.webp" if DRAFT else city.OUT / "scene-golgotha.webp"
 scene, G = city.scene, city.GOLGOTHA
@@ -40,6 +48,20 @@ ORIGIN = np.array([*G, float(city.height(G[0] + 4, G[1] + 17)[0])])
 kit.origin[:] = ORIGIN
 EYE, HEADING, LENS = np.array([9., 37.]), 191, 27
 RADIUS, FAR = 105, 260  # fine ground, coarse ground
+START, END = 36.5, 24.5  # the walk, in metres north of the middle of the rock
+
+
+def path_x(y):
+    """The middle of the beaten path towards the rock."""
+    return 9 + 1.6 * np.sin(y / 8) - 5.5 * np.clip((30 - y) / 16, 0, 1)
+
+
+def from_walk(xy):
+    """Distance to the line that is walked."""
+    y_ = np.clip(xy[:, 1], END - 1, START + 1)
+    return np.hypot(xy[:, 0] - path_x(y_), xy[:, 1] - y_)
+
+
 
 for old in [o for o in bpy.data.objects if o.name.startswith("set-")]:
     bpy.data.objects.remove(old, do_unlink=True)
@@ -60,10 +82,21 @@ rock = worn("set-rock", bump=1.4, streaks=.5, dirt=.8, per_block=False,
             scanned=(("rock_boulder_dry", 3.4, .85, .16), ("worn_rock_natural_01", 1.3, .6, .05)))
 soil = worn("set-soil", bump=1.2, streaks=0, dirt=.3, per_block=False,
             scanned=(("dry_ground_rocks", 2.6, .95, .07), ("rocky_trail", 4.1, .55, .05)))
+for photo_ in [n for n in soil.node_tree.nodes if n.type == "TEX_IMAGE" and "Diffuse" in n.image.filepath]:  # its pebbles are bluish
+    plain, tree = soil.node_tree.nodes.new("ShaderNodeHueSaturation"), soil.node_tree
+    plain.inputs["Saturation"].default_value = .25
+    for target in [out.to_socket for out in photo_.outputs["Color"].links]:
+        tree.links.new(plain.outputs[0], target)
+        if target.node.type == "VECT_MATH":  # worn() divides by the average colour, which is now greyer too
+            mean = np.array(target.node.inputs[1].default_value)
+            target.node.inputs[1].default_value = mean.mean() + .25 * (mean - mean.mean())
+    tree.links.new(photo_.outputs["Color"], plain.inputs["Color"])
 timber = worn("set-timber", (.13, .092, .062), streaks=.4, bump=1, dirt=.5, scanned=(("wood_planks_dirt", 1.1, .9, .03),))
 
 bpy.data.objects["houses"].data.materials[0] = worn("set-plaster", bump=.6, streaks=.5, per_block=False, scanned=(("concrete_wall_003", 4.2, .6, .012),))
 
+
+bpy.data.objects["monuments"].data.materials[0] = worn("set-far", bump=.8, streaks=.6, per_block=False, scanned=(("concrete_wall_003", 6, .6, .02),))
 
 # --- Ground -------------------------------------------------------------------------------------
 def edge(x, y):
@@ -92,9 +125,11 @@ base += (gaussian_filter(base, 2.6 / CELL) - base) * silted(gx, gy)
 steep = np.hypot(*np.gradient(gaussian_filter(base, 2), CELL))
 on_rock = np.clip((1.45 - edge(gx, gy)) / .15, 0, 1)
 bare = np.clip(steep * 1.6 - .5, 0, 1) * (1 - on_rock)
-line = 9 + 1.6 * np.sin(gy / 8) - 5.5 * np.clip((30 - gy) / 16, 0, 1)  # beaten path towards the rock
+line = path_x(gy)
 path = np.exp(-((gx - line) / 1.25) ** 2) * (gy > 9) * (1 - on_rock)
 ground = base + .16 * n2 + .05 * n3 + .02 * city.noise(gx, gy, .4, 44) - .13 * path + .4 - 2 * np.clip(1 - (RADIUS - np.hypot(gx, gy)) / 14, 0, 1)
+rim = maximum_filter(np.clip(steep - .55, 0, 1), round(2.0 / CELL)) * (1 - silted(gx, gy)) * (edge(gx, gy) > 1.5)
+ground -= 1.3 * gaussian_filter(np.clip(rim * 3, 0, 1), 2)  # bare stone along the edges of the cuts, no soil hanging over
 tint = city.mix(np.full((N, N, 3), (.235, .185, .115)), (.15, .125, .07), np.clip(.4 + .4 * n1 + .25 * n2, 0, 1))
 tint = city.mix(tint, (.36, .30, .21), np.clip(path * (.9 + .3 * n3), 0, 1))
 tint = city.mix(tint, (.40, .345, .26), np.maximum(bare, np.clip(1.9 - edge(gx, gy), 0, .5) * 1.4))
@@ -141,7 +176,7 @@ middle = turn_ @ G
 for row_ in range(int((middle[1] - reach_) // city.CUT_WIDE), int((middle[1] + reach_) // city.CUT_WIDE) + 1):
     for col_ in range(int((middle[0] - reach_) // city.CUT_LONG), int((middle[0] + reach_) // city.CUT_LONG) + 1):
         bx, by, level_, bench = (float(v[0]) for v in city.quarry_block(np.array([float(row_)]), np.array([float(col_)])))
-        if not (city.qx0 < bx < city.qx1 and city.qy0 < by < city.qy1) or city.QUARRY_AREA.distance(Point(bx, by)) > 9 or by - G[1] > EYE[1] + 12 \
+        if not (city.qx0 < bx < city.qx1 and city.qy0 < by < city.qy1) or city.QUARRY_AREA.distance(Point(bx, by)) > 9 \
                 or silted(bx - G[0], by - G[1]) > .35:
             continue
         at = (np.array([[0, 0], [-3.6, -2.4], [3.6, -2.4], [3.6, 2.4], [-3.6, 2.4]]) @ turn_ + [bx, by])
@@ -154,36 +189,26 @@ for row_ in range(int((middle[1] - reach_) // city.CUT_WIDE), int((middle[1] + r
             joints = np.r_[-3.75 - skew[0], np.sort(rng.uniform(-3, 3, rng.integers(0, 2))), 3.75 + skew[1]]
             for x0, x1 in zip(joints, joints[1:]):  # broken along natural joints, never quite in line
                 n, o = rng.uniform(.40, .56, 2) + .25 * (rng.random(2) < .2)
-                broken(part, x0, x1 + .02, -2.6 - o, 2.6 + n, top - bed - .1, top - rng.uniform(0, .07), GREY * shade * rng.normal(1, .04), (bx, by), .5 if np.hypot(bx - G[0] - EYE[0], by - G[1] - EYE[1]) < 60 else 1.)
+                broken(part, x0, x1 + .02, -2.6 - o, 2.6 + n, top - bed - .1, top - rng.uniform(0, .07), GREY * shade * rng.normal(1, .04), (bx, by), .5 if np.hypot(bx - G[0] - EYE[0], by - G[1] - EYE[1] + 6) < 45 else 1.)
             top -= bed - .01
         turned(cuts, part, city.CUT_TURN, np.array([bx - G[0], by - G[1], 0]))
 cuts.build("cuts", worn("set-cuts", bump=1.5, streaks=.55, dirt=.8, splash=.3,
                         scanned=(("rock_boulder_dry", 3.1, .7, .09), ("worn_rock_natural_01", 1.5, .7, .05))))
 
-# --- The rock: a rough core, dressed with scanned rock faces --------------------------------------
-turns, rows = 720, 180
-theta, reach = np.linspace(0, 2 * math.pi, turns, endpoint=False)[:, None], np.linspace(0, 1, rows) ** .8 * 1.5
-cx, cy = np.cos(theta) * reach * 9.5, np.sin(theta) * reach * 7.5
-cz = relief(cx * 1.12, cy * 1.12) - .5 + .12 * city.noise(cx, cy, .9, 51)
-index = np.arange(turns * rows).reshape(turns, rows)
-ring = np.roll(index, -1, axis=0)
-ROCK = np.array([.43, .375, .29])
-city.add_mesh("set-core", np.c_[cx.ravel(), cy.ravel(), cz.ravel()] + ORIGIN,
-              np.stack([index[:, :-1], index[:, 1:], ring[:, 1:], ring[:, :-1]], -1).reshape(-1, 4), rock,
-              tints=np.tile(ROCK, (turns * (rows - 1), 1)), smooth=True)
+# --- The rock ---------------------------------------------------------------------------------------
+photo = np.asarray(Image.open(kit.download("rock_boulder_dry", "Displacement", "2k", "jpg")).convert("L"), np.float32) / 255
+crag, faces, tones, middles = limestone.massif(relief, photo, cell=.08 if DRAFT else .06)
+city.add_mesh("set-rock", crag + ORIGIN, faces, rock, tints=tones, smooth=True)
+upward = middles[np.cross(crag[faces[:, 1]] - crag[faces[:, 0]], crag[faces[:, 2]] - crag[faces[:, 0]])[:, 2] > 0]
+print("rock", len(faces))
 
 
-faces = [o for a, c in (("rock_face_01", (1.95, 1.74, 1.45)), ("rock_face_02", (1.9, 1.7, 1.45))) for o in scans(a, .42, c)]
-for o in faces:  # the scans are cut off straight: bend their borders back into the rock, so no seams show
-    co = np.empty(len(o.data.vertices) * 3)
-    o.data.vertices.foreach_get("co", co)
-    co = co.reshape(-1, 3)
-    low, high = co.min(0), co.max(0)
-    off = np.abs(co - (low + high) / 2) / ((high - low) / 2)
-    co[:, 1] += 2.0 * np.clip((off[:, 0] - .62) / .38, 0, 1) ** 2 + 1.0 * np.clip((off[:, 2] - .74) / .26, 0, 1) ** 2
-    o.data.vertices.foreach_set("co", co.ravel())
-    o.data.update()
-    print("scan", np.round(high - low, 1), len(co))
+def on_rock_top(x, y, near=.22):
+    """Height of the top of the rock at a place."""
+    here = upward[np.hypot(upward[:, 0] - x, upward[:, 1] - y) < near]
+    return float(np.quantile(here[:, 2], .8)) if len(here) else float(relief(np.array([x]), np.array([y]))[0])
+
+
 blocks = [o for a, c in (("namaqualand_boulder_02", (2.1, 1.85, 1.55)), ("namaqualand_boulder_03", (1.5, 1.38, 1.2)), ("boulder_01", (2.0, 1.8, 1.5)))
           for o in scans(a, .35, c)]
 rubble = scans("sand_rocks_small_01", .7, (.80, .74, .64))[0]
@@ -197,56 +222,15 @@ def place(source, at, heading, scale=1., lean=0., flip=False, roll=0.):
     o.rotation_euler = Euler((-lean, roll, heading + math.pi / 2), "XYZ")
     o.scale = (-scale if flip else scale, scale, scale)
     scene.collection.objects.link(o)
-    co = np.empty(len(o.data.vertices) * 3)
-    o.data.vertices.foreach_get("co", co)
-    dressed.append((co.reshape(-1, 3) * o.scale @ np.array(o.rotation_euler.to_matrix()).T + at)[::3])
 
 
-def surface(a, high):
-    """Where the core reaches this height, in direction a."""
-    r_ = np.linspace(1.5, .1, 141)
-    z_ = relief(np.cos(a) * r_ * 9.5 * 1.06, np.sin(a) * r_ * 7.5 * 1.06) - .35
-    return r_[np.argmax(z_ > high)]
-
-
-def front(source):
-    """How far the face of a scan lies in front of its own origin, half way up."""
-    co = np.empty(len(source.data.vertices) * 3)
-    source.data.vertices.foreach_get("co", co)
-    co = co.reshape(-1, 3)
-    low, high = np.quantile(co[:, 2], (.35, .65))
-    co = co[(co[:, 2] > low) & (co[:, 2] < high)]
-    slot = np.digitize(co[:, 0], np.linspace(*np.quantile(co[:, 0], (.1, .9)), 9))
-    return -np.median([co[slot == k, 1].min() for k in range(1, 9)])
-
-
-dressed, fronts = [], [front(o) for o in faces]
-for tier, (foot, count, size, lean, proud) in enumerate(((-6.0, 21, 1.05, -.06, 2.5), (-.9, 21, 1.05, -.04, 2.3), (2.5, 18, .92, .08, .7), (5.0, 14, .78, .20, .4))):
-    for k in range(count):
-        a = (k + .5 * (tier % 2) + rng.uniform(-.15, .15)) / count * 2 * math.pi
-        if relief(np.cos([a]) * 14.2, np.sin([a]) * 11.2)[0] > foot + 1.7 * size:
-            continue  # the quarry floor or the tongue of land is higher here
-        out = np.array([math.cos(a) * 9.5, math.sin(a) * 7.5]) * surface(a, foot + 2.2 * size)
-        normal = math.atan2(math.sin(a) / 7.5, math.cos(a) / 9.5)
-        source = faces[(k + tier) % 2]
-        scale = size * rng.uniform(.9, 1.15)
-        deep = fronts[(k + tier) % 2] * scale
-        at = np.array([*(out - np.array([math.cos(normal), math.sin(normal)]) * (deep - proud)), foot + rng.uniform(-.3, .3) - scale * min(c[2] for c in source.bound_box)])
-        place(source, at, normal + rng.normal(0, .12), scale, lean + rng.normal(0, .05), rng.random() < .5, rng.normal(0, .06))
-for _ in range(26):  # broken ledges on top
-    a, r = rng.uniform(0, 2 * math.pi), rng.uniform(0, .5) ** .7
-    xy = np.array([math.cos(a) * 9.5, math.sin(a) * 7.5]) * r
-    size = rng.uniform(.6, 1.15)
-    place(blocks[rng.integers(3)], np.array([*xy, relief(*xy[:, None])[0] - .95 * size]), rng.uniform(0, 6.3), size, rng.normal(0, .15))
 for k in range(26):  # broken pieces against the foot
-    a = rng.uniform(-.7, math.pi + .3)
-    xy = np.array([math.cos(a) * 9.5, math.sin(a) * 7.5]) * rng.uniform(1.42, 1.6)
+    a = rng.uniform(-1.3, math.pi + .6)
+    xy = np.array([math.cos(a) * 9.5, math.sin(a) * 7.5]) * rng.uniform(1.34, 1.56)
     size = rng.uniform(.55, 1.15)
     place(blocks[rng.integers(3)], on_ground(xy[None])[0] - [0, 0, .3 * size], rng.uniform(0, 6.3), size, rng.normal(0, .25))
-for x, y, size in ((12.9, 9.2, 2.0), (14.3, 7.4, 1.7), (11.5, 10.6, 1.5), (13.6, 10.4, 1.0)):  # in front of the overhang on the left
-    place(blocks[int(size * 10) % 3], on_ground(np.array([[x, y]]))[0] - [0, 0, .25 * size], x * 3, size, .1)
 for k in range(34):  # fallen blocks and rubble at the foot
-    a = rng.uniform(-.4, math.pi + .4)
+    a = rng.uniform(-1.3, math.pi + .6)
     xy = np.array([math.cos(a) * 9.5, math.sin(a) * 7.5]) * rng.uniform(1.40, 1.9)
     size = rng.uniform(.2, .62)
     if k % 2:
@@ -256,19 +240,22 @@ for k in range(34):  # fallen blocks and rubble at the foot
 
 # --- Loose stones, grass and shrubs ---------------------------------------------------------------
 view = -np.array([math.sin(math.radians(HEADING - 180)), math.cos(math.radians(HEADING - 180))])
-loose = rng.uniform(-RADIUS, RADIUS, (9000, 2)) * .8
-near = EYE + view * 14 + rng.normal(0, 11, (2600, 2))
+loose = rng.uniform(-RADIUS, RADIUS, (8000, 2)) * .8
+near = np.array([8, 30]) + rng.normal(0, 11, (2000, 2))
 loose = np.concatenate([loose, near])
-loose = loose[edge(*loose.T) > 1.35]
-size = np.clip(rng.lognormal(-3.3, .7, len(loose)), .012, .22) * np.where(np.hypot(*(loose - EYE).T) < 7, .5, 1)
+loose = loose[(edge(*loose.T) > 1.35) & (from_walk(loose) > .3)]
+size = np.clip(rng.lognormal(-3.3, .7, len(loose)), .012, .22) * np.clip(from_walk(loose) / 7, .4, 1)
+grit = np.c_[path_x(ys := rng.uniform(END - 4, START + 7, 34000)) + rng.normal(0, 3.2, len(ys)), ys]  # pebbles underfoot
+size = np.r_[size, np.clip(rng.lognormal(-4.9, .5, len(grit)), .004, .028)]
+loose = np.concatenate([loose, grit])
 kind = rng.integers(0, 2, len(loose))
 for k in range(2):
     scatter(f"stones-{k}", blocks[k + 1], on_ground(loose[kind == k]), size[kind == k], sink=.15, tilt=.3)
 
 foot_ = gaussian_filter(np.clip(steep, 0, 3), 1.1 / CELL)  # debris below the cut faces
-debris = rng.uniform(-60, 60, (60000, 2))
+debris = rng.uniform(-75, 75, (94000, 2))
 debris = debris[(sample(foot_, debris) > rng.uniform(.25, 1.6, len(debris))) & (sample(steep, debris) < .4) & (edge(*debris.T) > 1.4)
-                & (np.hypot(*(debris - EYE).T) > 3)]
+                & (from_walk(debris) > 2.2)]
 size = np.clip(rng.lognormal(-2.3, .75, len(debris)), .03, .55)
 for k in range(3):
     scatter(f"debris-{k}", blocks[k], on_ground(debris[k::3]), size[k::3], sink=.2, tilt=.4)
@@ -277,12 +264,12 @@ print("debris", len(debris))
 tufts = [o for o in scans("grass_medium_01", .75, (1.35, 1.3, .8)) if "tiny" not in o.name]
 dry = scans("grass_medium_02", .8, (1.5, 1.35, 1.0))
 sources = tufts + dry
-count = 200000 if DRAFT else 260000
-away = rng.uniform(0, 1, count) ** .66 * 52
+count = 330000
+away = rng.uniform(0, 1, count) ** .66 * 62
 turn = rng.uniform(0, 2 * math.pi, count)
-spots = EYE + view * 24 + np.c_[np.cos(turn), np.sin(turn)] * away[:, None]
+spots = np.array([8, 28]) + np.c_[np.cos(turn), np.sin(turn)] * away[:, None]
 patchy = sample(n2 + .5 * n1, spots) + rng.normal(0, .5, count)
-spots = spots[(edge(*spots.T) > 1.4) & (sample(path, spots) < .25) & (sample(bare, spots) < .3) & (patchy > -.55) & (np.hypot(*(spots - EYE).T) > 1.6)]
+spots = spots[(edge(*spots.T) > 1.4) & (sample(path, spots) < rng.uniform(.02, .55, count)) & (sample(bare, spots) < .3) & (patchy > -.8) & (from_walk(spots) > .7 + rng.exponential(.55, count))]
 kind = rng.integers(0, len(sources), len(spots))
 for k, source in enumerate(sources):
     here = spots[kind == k]
@@ -290,10 +277,11 @@ for k, source in enumerate(sources):
 
 bushes = scans("searsia_burchellii", .7, (1.1, 1.05, .85)) + scans("searsia_lucida", .7, (1.0, .98, .85))[:5]
 spots = rng.uniform(-100, 100, (1500, 2))
-side = np.abs((spots - EYE) @ [-view[1], view[0]])
-deep = (spots - EYE) @ view
-spots = spots[(edge(*spots.T) > 1.9) & (sample(bare, spots) < .3) & (sample(n1, spots) > -.3) & ((side > 9 + .28 * np.clip(deep, 0, None)) | (deep < -6))]
-framing = np.array([[-3.5, 25.5], [-10.5, 17], [-13, 9], [-15.5, 14], [21.5, 24.5], [22.5, 16], [25, 10], [20, 6], [-17, 3], [30, 2], [-22, 8], [16.5, 3], [19, -3], [14, 12.5], [24, 1]])
+line_ = LineString([(path_x(y), y) for y in np.arange(12, 60, 4.)])
+open_to = np.abs(np.degrees(np.arctan2(spots[:, 0] - 8, -(spots[:, 1] - 30)))) < 40  # keeps the view of the rock free
+spots = spots[(edge(*spots.T) > 1.9) & (sample(bare, spots) < .3) & (sample(n1, spots) > -.3) & np.array([line_.distance(Point(*p)) > 6 for p in spots])
+              & ~(open_to & (spots[:, 1] > 4) & (spots[:, 1] < 30))]
+framing = np.array([[-3.5, 25.5], [-10.5, 17], [-13, 9], [-15.5, 14], [21.5, 24.5], [22.5, 16], [25, 10], [20, 6], [-17, 3], [30, 2], [-22, 8], [16.5, 3], [19, -3], [14, 12.5], [24, 1], [1.5, 41], [17.5, 44], [22, 38], [-5, 46], [27, 33], [-14, 34], [12, 53]])
 spots = np.concatenate([framing, spots])
 kind = np.arange(len(spots)) % len(bushes)
 for k, source in enumerate(bushes):
@@ -365,11 +353,9 @@ wall.build("wall", stone)
 trim.build("trim", stone)
 
 # --- Three bare crosses: a sign, not a reconstruction ------------------------------------------------
-dressed = np.concatenate(dressed)
 wood = Mesh()
-for (x, y, tall), heading in zip(((.2, 1.6, 4.0), (-4.1, .9, 3.5), (4.2, .7, 3.55)), (4, -9, 13)):
-    under = dressed[np.hypot(*(dressed[:, :2] - [x, y]).T) < .22]
-    top = max(float(relief(np.array([x]), np.array([y]))[0]) - .3, np.quantile(under[:, 2], .7) if len(under) else 0, 8.2)
+for (x, y, tall), heading in zip(((.2, 2.0, 4.0), (-3.9, 2.3, 3.6), (4.1, 2.2, 3.6)), (4, -9, 13)):
+    top = on_rock_top(x, y)
     print("cross stands at", round(top, 1))
     part = Mesh()
     box(part, -.105, .105, -.095, .095, -2, tall, (.5,) * 3, .025)
@@ -395,12 +381,41 @@ camera.data.type, camera.data.lens, camera.data.clip_start, camera.data.clip_end
 camera.location = ORIGIN + on_ground(EYE[None])[0] + [0, 0, 1.65]
 camera.rotation_euler = (math.pi / 2, 0, -math.radians(HEADING))
 camera.data.shift_y = .11
-scene.render.resolution_x, scene.render.resolution_y = SIZE
 scene.cycles.samples, scene.cycles.max_bounces, scene.cycles.use_denoising = SAMPLES, 5, True
 scene.cycles.transparent_max_bounces = 12
 scene.render.film_transparent = False
 scene.view_settings.view_transform, scene.view_settings.look, scene.view_settings.exposure = "AgX", "AgX - Medium High Contrast", 0
 scene.render.image_settings.color_mode = "RGB"
+
+
+def eye_at(y):
+    """Where the eyes are when walking past this place: the ground, evened out over a few steps."""
+    steps = np.linspace(y - 1.2, y + 1.2, 13)
+    return ORIGIN + np.array([float(path_x(np.array(y))), y, sample(ground, np.c_[path_x(steps), steps]).mean() + 1.65])
+
+
+# --- Frames of a walk ---------------------------------------------------------------------------------
+if WALK:
+    WALK.mkdir(parents=True, exist_ok=True)
+    kit.haze(30, 700, (.075, .073, .070))
+    scene.view_settings.exposure = -.1
+    camera.data.type, camera.data.panorama_type, camera.data.shift_y, camera.data.clip_start = "PANO", "EQUIRECTANGULAR", 0, .05
+    camera.rotation_euler = (math.pi / 2, 0, -math.pi)  # the middle of the image looks south, at the rock
+    scene.render.resolution_x, scene.render.resolution_y = (2048, 1024) if DRAFT else (4096, 2048)
+    scene.cycles.samples, scene.cycles.denoising_use_gpu = 12 if DRAFT else 64, "--gpu" in sys.argv
+    scene.render.use_persistent_data = True
+    scene.render.image_settings.file_format, scene.render.image_settings.quality = "JPEG", 95
+    count = round((START - END) / 1.2 * 24)
+    for n in ONLY or range(1, count + 1):
+        camera.location = eye_at(START + (END - START) * (n - 1) / (count - 1))
+        scene.render.filepath = str(WALK / f"walk-{n:04d}.jpg")
+        started = time.time()
+        bpy.ops.render.render(write_still=True)
+        print(f"frame {n} of {count} rendered in {time.time() - started:.1f} s", flush=True)
+    print("DONE", WALK)
+    sys.exit()
+
+scene.render.resolution_x, scene.render.resolution_y = SIZE
 scene.render.filepath = str(city.texture.parent / "scene.png")
 bpy.ops.render.render(write_still=True)
 image = np.asarray(Image.open(scene.render.filepath).convert("RGB")).astype(float) / 255
