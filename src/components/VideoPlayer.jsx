@@ -1,8 +1,14 @@
 import React, { useRef, useImperativeHandle, forwardRef, useEffect } from 'react';
 import YouTube from 'react-youtube';
+import { useLanguage } from '../context/LanguageContext';
+
+const MAX_IGNORED_POLLS = 20; // 5s at 250ms
 
 const VideoPlayer = forwardRef(({ url, onTimeUpdate, onReady, className }, ref) => {
+    const { t } = useLanguage();
     const internalPlayerRef = useRef(null);
+    const pendingJump = useRef(null); // jump requested before the player was ready
+    const settling = useRef(null); // { time, polls }: jump whose position is not confirmed yet
     const progressInterval = useRef(null);
 
     // Extract video ID from URL
@@ -14,14 +20,27 @@ const VideoPlayer = forwardRef(({ url, onTimeUpdate, onReady, className }, ref) 
 
     const videoId = getVideoId(url);
 
+    const jumpTo = (seconds, play) => {
+        const time = Number(seconds);
+        const player = internalPlayerRef.current;
+        if (!player) {
+            pendingJump.current = { time, play };
+            return;
+        }
+        settling.current = { time, polls: 0 };
+        if (play) {
+            player.seekTo(time, true);
+            player.playVideo();
+        } else {
+            player.cueVideoById({ videoId, startSeconds: time });
+        }
+    };
+
     useImperativeHandle(ref, () => ({
-        seekTo: (seconds) => {
-            if (internalPlayerRef.current && internalPlayerRef.current.seekTo) {
-                const time = typeof seconds === 'number' ? seconds : parseFloat(seconds);
-                internalPlayerRef.current.seekTo(time, true);
-                internalPlayerRef.current.playVideo();
-            }
-        },
+        /** Jump and start playing */
+        seekTo: (seconds) => jumpTo(seconds, true),
+        /** Line the video up at a position without playing */
+        cueAt: (seconds) => jumpTo(seconds, false),
         getCurrentTime: () => {
             return internalPlayerRef.current ? internalPlayerRef.current.getCurrentTime() : 0;
         }
@@ -39,6 +58,17 @@ const VideoPlayer = forwardRef(({ url, onTimeUpdate, onReady, className }, ref) 
                 const state = player.getPlayerState();
                 if (state === 1) { // 1 = Playing
                     const time = player.getCurrentTime();
+                    // Right after a jump YouTube can report the old position or a keyframe just
+                    // before the target, which would send the page back to another chapter.
+                    if (settling.current) {
+                        const { time: target, polls } = settling.current;
+                        const arrived = time >= target && time < target + 5;
+                        if (!arrived && polls < MAX_IGNORED_POLLS) {
+                            settling.current.polls += 1;
+                            return;
+                        }
+                        settling.current = null;
+                    }
                     if (onTimeUpdate) {
                         onTimeUpdate(time);
                     }
@@ -53,6 +83,11 @@ const VideoPlayer = forwardRef(({ url, onTimeUpdate, onReady, className }, ref) 
 
     const onPlayerReady = (event) => {
         internalPlayerRef.current = event.target;
+        if (pendingJump.current) {
+            const { time, play } = pendingJump.current;
+            pendingJump.current = null;
+            jumpTo(time, play);
+        }
         if (onReady) onReady();
     };
 
@@ -82,7 +117,7 @@ const VideoPlayer = forwardRef(({ url, onTimeUpdate, onReady, className }, ref) 
                     className="absolute top-0 left-0 w-full h-full"
                 />
             ) : (
-                <div className="text-gray-500">Video laden...</div>
+                <div className="text-gray-500">{t('ui.video_loading')}</div>
             )}
         </div>
     );

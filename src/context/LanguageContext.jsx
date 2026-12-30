@@ -47,11 +47,6 @@ export const LanguageProvider = ({ children }) => {
         return value;
     }, [language]);
 
-    // Update browser tab title
-    useEffect(() => {
-        document.title = `${t('title')} — ${t('subtitle')}`;
-    }, [t]);
-
     const value = useMemo(
         () => ({ language, setLanguage, toggleLanguage, availableLanguages: AVAILABLE_LANGUAGES, t }),
         [language, toggleLanguage, t]

@@ -2,7 +2,10 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { ChevronLeft, ChevronRight, Menu, X, ArrowLeft } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import SEO from '../components/SEO';
+import LoadError from '../components/LoadError';
 import { parseLyrics } from '../utils/parseLyrics';
+import { loadDetails } from '../utils/chapterData';
+import { useChapterDetails } from '../utils/useChapterDetails';
 
 const TriviaSection = ({ trivia, t }) => {
     const [isOpen, setIsOpen] = useState(false);
@@ -40,13 +43,10 @@ const TriviaSection = ({ trivia, t }) => {
 
 const ConcertPage = ({ chapters, currentChapter, setCurrentChapter }) => {
     const { t, language, toggleLanguage } = useLanguage();
-    const [details, setDetails] = useState(null);
+    const { details, failed, retry } = useChapterDetails(currentChapter?.id);
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [activeTab, setActiveTab] = useState('de'); // 'de' or 'nl' (or 'en')
     const scrollRef = useRef(null);
-
-    // Cache for loaded details to enable instant navigation
-    const detailsCache = useRef({});
 
     // --- Wake Lock ---
     useEffect(() => {
@@ -81,57 +81,19 @@ const ConcertPage = ({ chapters, currentChapter, setCurrentChapter }) => {
         };
     }, []);
 
-    // --- Data Loading & Caching ---
-    const fetchChapterDetails = async (chapterId) => {
-        if (detailsCache.current[chapterId]) {
-            return detailsCache.current[chapterId];
-        }
-        try {
-            const response = await fetch(`/data/details/${chapterId}.json`);
-            const data = await response.json();
-            detailsCache.current[chapterId] = data;
-            return data;
-        } catch (error) {
-            console.error(`Error loading details for ${chapterId}:`, error);
-            return null;
-        }
-    };
-
+    // Start at the top of every chapter
     useEffect(() => {
-        if (currentChapter) {
-            // 1. Load current chapter
-            if (detailsCache.current[currentChapter.id]) {
-                setDetails(detailsCache.current[currentChapter.id]);
-                if (scrollRef.current) scrollRef.current.scrollTop = 0;
-            } else {
-                setDetails(null); // Only clear if we don't have it cached
-                fetchChapterDetails(currentChapter.id).then(data => {
-                    if (data && currentChapter.id === data.id) { // Ensure race condition safety
-                        setDetails(data);
-                        if (scrollRef.current) scrollRef.current.scrollTop = 0;
-                    }
-                });
-            }
+        if (scrollRef.current) scrollRef.current.scrollTop = 0;
+    }, [currentChapter]);
 
-            // 2. Pre-fetch neighbors (Next and Previous)
-            const currentIndex = chapters.findIndex(c => c.id === currentChapter.id);
-            if (currentIndex !== -1) {
-                const nextChapter = chapters[currentIndex + 1];
-                const prevChapter = chapters[currentIndex - 1];
-
-                if (nextChapter && !detailsCache.current[nextChapter.id]) {
-                    fetchChapterDetails(nextChapter.id);
-                }
-                if (prevChapter && !detailsCache.current[prevChapter.id]) {
-                    fetchChapterDetails(prevChapter.id);
-                }
-            }
-
-        } else if (chapters.length > 0 && !currentChapter) {
-            // Initialize with first chapter if none selected
-            setCurrentChapter(chapters[0]);
-        }
-    }, [currentChapter, chapters, setCurrentChapter]);
+    // Pre-fetch neighbours, so previous/next is instant
+    useEffect(() => {
+        const index = chapters.findIndex(c => c.id === currentChapter?.id);
+        if (index === -1) return;
+        [chapters[index + 1], chapters[index - 1]].forEach(neighbour => {
+            if (neighbour) loadDetails(neighbour.id).catch(() => { /* retried when opened */ });
+        });
+    }, [currentChapter, chapters]);
 
     // --- Navigation ---
     const handlePrev = () => {
@@ -242,7 +204,7 @@ const ConcertPage = ({ chapters, currentChapter, setCurrentChapter }) => {
                     >
                         {language.toUpperCase()}
                     </button>
-                    <button onClick={() => setIsMenuOpen(true)} className="p-2 hover:bg-white/10 rounded-full text-mp-gold">
+                    <button onClick={() => setIsMenuOpen(true)} aria-label={t('ui.all_chapters')} className="p-2 hover:bg-white/10 rounded-full text-mp-gold">
                         <Menu size={24} />
                     </button>
                 </div>
@@ -261,7 +223,7 @@ const ConcertPage = ({ chapters, currentChapter, setCurrentChapter }) => {
                         onClick={() => setActiveTab('nl')}
                         className={`flex-1 py-3 text-sm uppercase tracking-widest font-bold transition-colors ${activeTab === 'nl' ? 'text-mp-gold border-b-2 border-mp-gold' : 'text-gray-500'}`}
                     >
-                        {language === 'en' ? 'ENGLISH' : 'NEDERLANDS'}
+                        {t({ en: 'ui.english', nl: 'dutch', fr: 'french' }[language])}
                     </button>
                 </div>
             </div>
@@ -269,6 +231,7 @@ const ConcertPage = ({ chapters, currentChapter, setCurrentChapter }) => {
             {/* Main Content - Scrollable */}
             <div ref={scrollRef} className="flex-1 overflow-y-auto p-6 scroll-smooth">
                 <div className="max-w-6xl mx-auto h-full">
+                    {failed && <LoadError onRetry={retry} />}
                     {/* Portrait View (Tabs content) */}
                     <div className="landscape:hidden pb-24">
                         {activeTab === 'de' ? (
@@ -292,11 +255,11 @@ const ConcertPage = ({ chapters, currentChapter, setCurrentChapter }) => {
                         </a>
 
                         <div>
-                            <h3 className="text-mp-gold text-xs uppercase tracking-widest mb-4 border-b border-white/10 pb-2 sticky top-0 bg-mp-dark z-10 pl-8">Original</h3>
+                            <h3 className="text-mp-gold text-xs uppercase tracking-widest mb-4 border-b border-white/10 pb-2 sticky top-0 bg-mp-dark z-10 pl-8">{t('ui.original')}</h3>
                             {renderTextColumn(combinedSegments, true)}
                         </div>
                         <div>
-                            <h3 className="text-mp-gold text-xs uppercase tracking-widest mb-4 border-b border-white/10 pb-2 sticky top-0 bg-mp-dark z-10">Translation</h3>
+                            <h3 className="text-mp-gold text-xs uppercase tracking-widest mb-4 border-b border-white/10 pb-2 sticky top-0 bg-mp-dark z-10">{t('ui.translation')}</h3>
                             {renderTextColumn(combinedSegments, false)}
                             <TriviaSection trivia={triviaData} t={t} />
                         </div>
@@ -334,19 +297,19 @@ const ConcertPage = ({ chapters, currentChapter, setCurrentChapter }) => {
                 <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex justify-end">
                     <div className="w-full md:w-96 bg-mp-darker h-full shadow-2xl flex flex-col border-l border-white/10 animate-slideInRight">
                         <div className="h-16 flex items-center justify-between px-6 border-b border-white/10">
-                            <h2 className="text-mp-gold font-serif text-lg">Hoofdstukken</h2>
-                            <button onClick={() => setIsMenuOpen(false)} className="text-gray-400 hover:text-white">
+                            <h2 className="text-mp-gold font-serif text-lg">{t('ui.chapters')}</h2>
+                            <button onClick={() => setIsMenuOpen(false)} aria-label={t('ui.close')} className="text-gray-400 hover:text-white">
                                 <X size={24} />
                             </button>
                         </div>
                         <div className="flex-1 overflow-y-auto p-4 space-y-2">
                             {chapters.map((chapter) => {
-                                // Part 2 detection (NBA 30 starts art 2)
+                                // Part 2 detection (NBA 30 starts part 2)
                                 return (
                                     <React.Fragment key={chapter.id}>
                                         {chapter.nba_no === "30" && (
                                             <div className="py-4 text-center text-mp-gold border-t border-b border-white/10 my-4 uppercase tracking-widest text-sm font-bold bg-white/5">
-                                                Deel 2
+                                                {t('ui.part_two')}
                                             </div>
                                         )}
 

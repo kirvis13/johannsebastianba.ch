@@ -1,21 +1,13 @@
-import React, { lazy } from 'react';
-
-const HomePageV4 = lazy(() => import('../pages/HomePageV4'));
-const DiscoverPage = lazy(() => import('../pages/DiscoverPage'));
-const StoryTimeline = lazy(() => import('../pages/StoryTimeline'));
-const MapPage = lazy(() => import('../pages/MapPage'));
-const PlayerPage = lazy(() => import('../pages/PlayerPage'));
-const AboutPage = lazy(() => import('../pages/AboutPage'));
-const AboutProjectPage = lazy(() => import('../pages/AboutProjectPage'));
-const ConcertPage = lazy(() => import('../pages/ConcertPage'));
+import { lazyPage } from './lazyPage';
 
 export const componentMap = {
-    'HomePageV4': HomePageV4,
-    'DiscoverPage': DiscoverPage,
-    'StoryTimeline': StoryTimeline,
-    'MapPage': MapPage,
-    'PlayerPage': PlayerPage,
-    'AboutPage': AboutPage,
-    'AboutProjectPage': AboutProjectPage,
-    'ConcertPage': ConcertPage
+    HomePageV4: lazyPage(() => import('../pages/HomePageV4')),
+    DiscoverPage: lazyPage(() => import('../pages/DiscoverPage')),
+    StoryTimeline: lazyPage(() => import('../pages/StoryTimeline')),
+    MapPage: lazyPage(() => import('../pages/MapPage')),
+    PlayerPage: lazyPage(() => import('../pages/PlayerPage')),
+    AboutPage: lazyPage(() => import('../pages/AboutPage')),
+    AboutProjectPage: lazyPage(() => import('../pages/AboutProjectPage')),
+    ConcertPage: lazyPage(() => import('../pages/ConcertPage')),
+    NotFoundPage: lazyPage(() => import('../pages/NotFoundPage')),
 };

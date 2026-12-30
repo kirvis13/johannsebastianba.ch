@@ -1,7 +1,8 @@
 /**
  * Splits lyric text into { speaker, content } segments.
  * A segment starts at a line beginning with "Speaker:" or "**Speaker:**"
- * (speaker names may contain letters, spaces and "&", e.g. "Soprano & Alto").
+ * (speaker names are at most three words, start with a capital and may contain "&",
+ * apostrophes and brackets, e.g. "Soprano & Alto" or "Pilatus' Weib").
  */
 export const parseLyrics = (text) => {
     if (!text) return [];
@@ -9,7 +10,7 @@ export const parseLyrics = (text) => {
     let currentSegment = null;
 
     text.split('\n').forEach(line => {
-        const match = line.match(/^([\p{L}\s&]+):(.*)/u) || line.match(/^(\*\*.*?\*\*):?(.*)/);
+        const match = line.match(/^(\p{Lu}[\p{L}&'’()]*(?:\s[\p{L}&'’()]+){0,2}):(.*)/u) || line.match(/^(\*\*.*?\*\*):?(.*)/);
         if (match) {
             if (currentSegment) segments.push(currentSegment);
             currentSegment = {

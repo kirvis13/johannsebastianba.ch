@@ -153,7 +153,7 @@
     {
       "id": "part_11",
       "volgorde": 11,
-      "nba_no": "9c-d",
+      "nba_no": "9c",
       "title": "Er sprach: Gehet hin",
       "type": "Recitativo",
       "subtype": "Secco",
@@ -168,7 +168,7 @@
     {
       "id": "part_12",
       "volgorde": 12,
-      "nba_no": "9e",
+      "nba_no": "9d-e",
       "title": "Und sie wurden sehr betrübt",
       "type": "Recitativo_Chorus",
       "subtype": "Secco",
@@ -213,7 +213,7 @@
     {
       "id": "part_15",
       "volgorde": 15,
-      "nba_no": "12",
+      "nba_no": "11",
       "title": "Da sie aber aßen",
       "type": "Recitativo",
       "subtype": "Secco",
@@ -228,7 +228,7 @@
     {
       "id": "part_16",
       "volgorde": 16,
-      "nba_no": "13",
+      "nba_no": "12",
       "title": "Wiewohl mein Herz",
       "type": "Recitativo_Accompagnato",
       "subtype": "Accompagnato",
@@ -243,7 +243,7 @@
     {
       "id": "part_17",
       "volgorde": 17,
-      "nba_no": "14",
+      "nba_no": "13",
       "title": "Ich will dir mein Herze schenken",
       "type": "Aria",
       "subtype": "Solo",
@@ -258,7 +258,7 @@
     {
       "id": "part_18",
       "volgorde": 18,
-      "nba_no": "15",
+      "nba_no": "14",
       "title": "Und da sie den Lobgesang",
       "type": "Recitativo",
       "subtype": "Secco",
@@ -273,7 +273,7 @@
     {
       "id": "part_19",
       "volgorde": 19,
-      "nba_no": "16",
+      "nba_no": "15",
       "title": "Erkenne mich, mein Hüter",
       "type": "Choral",
       "subtype": "Congregational",
@@ -288,7 +288,7 @@
     {
       "id": "part_20",
       "volgorde": 20,
-      "nba_no": "17",
+      "nba_no": "16",
       "title": "Petrus aber antwortete",
       "type": "Recitativo",
       "subtype": "Secco",
@@ -303,7 +303,7 @@
     {
       "id": "part_21",
       "volgorde": 21,
-      "nba_no": "18",
+      "nba_no": "17",
       "title": "Ich will hier bei dir stehen",
       "type": "Choral",
       "subtype": "Congregational",
@@ -318,7 +318,7 @@
     {
       "id": "part_22",
       "volgorde": 22,
-      "nba_no": "19",
+      "nba_no": "18",
       "title": "Da kam Jesus mit ihnen",
       "type": "Recitativo",
       "subtype": "Secco",
@@ -333,7 +333,7 @@
     {
       "id": "part_23",
       "volgorde": 23,
-      "nba_no": "20",
+      "nba_no": "19",
       "title": "O Schmerz! hier zittert",
       "type": "Recitativo_Accompagnato",
       "subtype": "Accompagnato",
@@ -348,7 +348,7 @@
     {
       "id": "part_24",
       "volgorde": 24,
-      "nba_no": "21",
+      "nba_no": "20",
       "title": "Ich will bei meinem Jesu wachen",
       "type": "Aria_Chorus",
       "subtype": "Solo_Chorus",
@@ -363,7 +363,7 @@
     {
       "id": "part_25",
       "volgorde": 25,
-      "nba_no": "22",
+      "nba_no": "21",
       "title": "Und ging hin ein wenig",
       "type": "Recitativo",
       "subtype": "Secco",
@@ -378,7 +378,7 @@
     {
       "id": "part_26",
       "volgorde": 26,
-      "nba_no": "23",
+      "nba_no": "22",
       "title": "Der Heiland fällt vor seinem Vater nieder",
       "type": "Recitativo_Accompagnato",
       "subtype": "Accompagnato",
@@ -393,7 +393,7 @@
     {
       "id": "part_27",
       "volgorde": 27,
-      "nba_no": "24",
+      "nba_no": "23",
       "title": "Gerne will ich mich bequemen",
       "type": "Aria",
       "subtype": "Solo",
@@ -408,7 +408,7 @@
     {
       "id": "part_28",
       "volgorde": 28,
-      "nba_no": "25",
+      "nba_no": "24",
       "title": "Und er kam zu seinen Jüngern",
       "type": "Recitativo",
       "subtype": "Secco",
@@ -423,7 +423,7 @@
     {
       "id": "part_29",
       "volgorde": 29,
-      "nba_no": "26",
+      "nba_no": "25",
       "title": "Was mein Gott will, das g'scheh allzeit",
       "type": "Choral",
       "subtype": "Congregational",
@@ -438,7 +438,7 @@
     {
       "id": "part_30",
       "volgorde": 30,
-      "nba_no": "27a",
+      "nba_no": "26",
       "title": "Und er kam und fand sie aber schlafend",
       "type": "Recitativo",
       "subtype": "Secco",
@@ -453,7 +453,7 @@
     {
       "id": "part_31",
       "volgorde": 31,
-      "nba_no": "27b",
+      "nba_no": "26",
       "title": "Und als er noch redete",
       "type": "Recitativo_Chorus",
       "subtype": "Secco",
@@ -468,7 +468,7 @@
     {
       "id": "part_32",
       "volgorde": 32,
-      "nba_no": "28",
+      "nba_no": "27a",
       "title": "So ist mein Jesus nun gefangen",
       "type": "Aria_Duetto",
       "subtype": "Duet_Chorus",
@@ -483,7 +483,7 @@
     {
       "id": "part_33",
       "volgorde": 33,
-      "nba_no": "29",
+      "nba_no": "27b",
       "title": "Sind Blitze, sind Donner",
       "type": "Chorus",
       "subtype": "Full",
@@ -498,7 +498,7 @@
     {
       "id": "part_34",
       "volgorde": 34,
-      "nba_no": "30",
+      "nba_no": "28",
       "title": "Und siehe, einer aus denen",
       "type": "Recitativo",
       "subtype": "Secco",
@@ -513,7 +513,7 @@
     {
       "id": "part_35",
       "volgorde": 35,
-      "nba_no": "31",
+      "nba_no": "29",
       "title": "O Mensch, bewein dein Sünde groß",
       "type": "Chorus",
       "subtype": "Choral_Fantasia",
@@ -528,7 +528,7 @@
     {
       "id": "part_36",
       "volgorde": 36,
-      "nba_no": "32",
+      "nba_no": "30",
       "title": "Ach, nun ist mein Jesus hin!",
       "type": "Aria_Chorus",
       "subtype": "Solo_Chorus",
@@ -543,7 +543,7 @@
     {
       "id": "part_37",
       "volgorde": 37,
-      "nba_no": "33",
+      "nba_no": "31",
       "title": "Die aber Jesum gegriffen hatten",
       "type": "Recitativo",
       "subtype": "Secco",
@@ -558,7 +558,7 @@
     {
       "id": "part_38",
       "volgorde": 38,
-      "nba_no": "34",
+      "nba_no": "32",
       "title": "Mir hat die Welt trüglich gericht't",
       "type": "Choral",
       "subtype": "Congregational",
@@ -573,7 +573,7 @@
     {
       "id": "part_39",
       "volgorde": 39,
-      "nba_no": "35",
+      "nba_no": "33",
       "title": "Und wiewohl viel falsche Zeugen",
       "type": "Recitativo",
       "subtype": "Secco",
@@ -618,7 +618,7 @@
     {
       "id": "part_42",
       "volgorde": 42,
-      "nba_no": "36a",
+      "nba_no": "36a-b",
       "title": "Und der Hohepriester antwortete",
       "type": "Recitativo",
       "subtype": "Secco",
@@ -633,7 +633,7 @@
     {
       "id": "part_43",
       "volgorde": 43,
-      "nba_no": "36b-d",
+      "nba_no": "36c-d",
       "title": "Da speieten sie aus",
       "type": "Recitativo_Chorus",
       "subtype": "Secco",
@@ -648,7 +648,7 @@
     {
       "id": "part_44",
       "volgorde": 44,
-      "nba_no": "39",
+      "nba_no": "37",
       "title": "Wer hat dich so geschlagen",
       "type": "Choral",
       "subtype": "Congregational",
@@ -678,7 +678,7 @@
     {
       "id": "part_46",
       "volgorde": 46,
-      "nba_no": "41",
+      "nba_no": "39",
       "title": "Erbarme dich, mein Gott",
       "type": "Aria",
       "subtype": "Solo",
@@ -693,7 +693,7 @@
     {
       "id": "part_47",
       "volgorde": 47,
-      "nba_no": "42",
+      "nba_no": "40",
       "title": "Bin ich gleich von dir gewichen",
       "type": "Choral",
       "subtype": "Congregational",
@@ -723,7 +723,7 @@
     {
       "id": "part_49",
       "volgorde": 49,
-      "nba_no": "44",
+      "nba_no": "42",
       "title": "Gebt mir meinen Jesum wieder",
       "type": "Aria",
       "subtype": "Solo",
@@ -738,7 +738,7 @@
     {
       "id": "part_50",
       "volgorde": 50,
-      "nba_no": "41c",
+      "nba_no": "43",
       "title": "Sie aber hielten Rat",
       "type": "Recitativo",
       "subtype": "Secco",
@@ -753,7 +753,7 @@
     {
       "id": "part_51",
       "volgorde": 51,
-      "nba_no": "46",
+      "nba_no": "43",
       "title": "Jesus aber stund vor dem Landpfleger",
       "type": "Recitativo",
       "subtype": "Secco",
@@ -768,7 +768,7 @@
     {
       "id": "part_52",
       "volgorde": 52,
-      "nba_no": "47",
+      "nba_no": "44",
       "title": "Befiehl du deine Wege",
       "type": "Choral",
       "subtype": "Congregational",
@@ -798,7 +798,7 @@
     {
       "id": "part_54",
       "volgorde": 54,
-      "nba_no": "49",
+      "nba_no": "46",
       "title": "Wie wunderbarlich ist doch diese Strafe",
       "type": "Choral",
       "subtype": "Congregational",
@@ -903,7 +903,7 @@
     {
       "id": "part_61",
       "volgorde": 61,
-      "nba_no": "53a-b",
+      "nba_no": "53a-c",
       "title": "Da nahmen die Kriegsknechte",
       "type": "Recitativo_Chorus",
       "subtype": "Secco",
@@ -918,7 +918,7 @@
     {
       "id": "part_62",
       "volgorde": 62,
-      "nba_no": "53c",
+      "nba_no": "54",
       "title": "O Haupt voll Blut und Wunden",
       "type": "Choral",
       "subtype": "Congregational",
@@ -933,7 +933,7 @@
     {
       "id": "part_63",
       "volgorde": 63,
-      "nba_no": "53d",
+      "nba_no": "55",
       "title": "Und da sie ihn verspottet hatten",
       "type": "Recitativo",
       "subtype": "Secco",
@@ -948,7 +948,7 @@
     {
       "id": "part_64",
       "volgorde": 64,
-      "nba_no": "54",
+      "nba_no": "56",
       "title": "Ja freilich will in uns das Fleisch und Blut",
       "type": "Aria",
       "subtype": "Accompagnato",
@@ -963,7 +963,7 @@
     {
       "id": "part_65",
       "volgorde": 65,
-      "nba_no": "55",
+      "nba_no": "57",
       "title": "Komm, süßes Kreuz",
       "type": "Aria",
       "subtype": "Solo",
@@ -978,7 +978,7 @@
     {
       "id": "part_66",
       "volgorde": 66,
-      "nba_no": "56",
+      "nba_no": "58a-b",
       "title": "Und da sie an die Stätte kamen",
       "type": "Recitativo_Chorus",
       "subtype": "Secco",
@@ -993,7 +993,7 @@
     {
       "id": "part_67",
       "volgorde": 67,
-      "nba_no": "57a-c",
+      "nba_no": "58c-e",
       "title": "Desgleichen auch die Hohenpriester",
       "type": "Recitativo_Chorus",
       "subtype": "Secco",
@@ -1008,7 +1008,7 @@
     {
       "id": "part_68",
       "volgorde": 68,
-      "nba_no": "58e",
+      "nba_no": "59",
       "title": "Ach Golgatha, unselges Golgotha",
       "type": "Aria",
       "subtype": "Accompagnato",
@@ -1023,7 +1023,7 @@
     {
       "id": "part_69",
       "volgorde": 69,
-      "nba_no": "59",
+      "nba_no": "60",
       "title": "Sehet, Jesus hat die Hand",
       "type": "Aria",
       "subtype": "Solo_Chorus",
@@ -1038,7 +1038,7 @@
     {
       "id": "part_70",
       "volgorde": 70,
-      "nba_no": "60",
+      "nba_no": "61a-e",
       "title": "Und von der sechsten Stunde",
       "type": "Recitativo",
       "subtype": "Secco",
@@ -1053,7 +1053,7 @@
     {
       "id": "part_71",
       "volgorde": 71,
-      "nba_no": "64",
+      "nba_no": "62",
       "title": "Wenn ich einmal soll scheiden",
       "type": "Choral",
       "subtype": "Congregational",
@@ -1068,7 +1068,7 @@
     {
       "id": "part_72",
       "volgorde": 72,
-      "nba_no": "65",
+      "nba_no": "63a-b",
       "title": "Und siehe da, der Vorhang",
       "type": "Recitativo_Chorus",
       "subtype": "Secco",
@@ -1083,7 +1083,7 @@
     {
       "id": "part_73",
       "volgorde": 73,
-      "nba_no": "66a",
+      "nba_no": "63c",
       "title": "Und es waren viel Weiber da",
       "type": "Recitativo",
       "subtype": "Secco",
@@ -1098,7 +1098,7 @@
     {
       "id": "part_74",
       "volgorde": 74,
-      "nba_no": "66b",
+      "nba_no": "63c",
       "title": "Am Abend aber kam ein reicher Mann",
       "type": "Recitativo",
       "subtype": "Secco",
@@ -1158,7 +1158,7 @@
     {
       "id": "part_78",
       "volgorde": 78,
-      "nba_no": "66b-c",
+      "nba_no": "66a-c",
       "title": "Des anderen Tages",
       "type": "Recitativo_Chorus",
       "subtype": "Secco",

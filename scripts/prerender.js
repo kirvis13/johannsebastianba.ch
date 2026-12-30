@@ -1,170 +1,110 @@
 /**
- * Custom prerender script for johannsebastianba.ch
- * Uses puppeteer to visit each route and save the rendered HTML to dist/.
- * Run after `vite build` via `npm run prerender`.
+ * Prerenders every route to static HTML in dist/, plus 404.html and sitemap.xml.
+ * Run after `vite build` via `npm run prerender`. Fails when any page fails, so a
+ * broken page never goes live unnoticed.
  */
 
-import puppeteer from 'puppeteer-core';
-import { createServer } from 'http';
-import { readFileSync, writeFileSync, mkdirSync, existsSync, statSync } from 'fs';
-import { join, dirname, extname } from 'path';
+import { readFileSync, writeFileSync, mkdirSync } from 'fs';
+import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { titleToSlug } from '../src/utils/slugify.js';
+import { launchBrowser } from './lib/browser.js';
+import { startServer } from './lib/server.js';
 
-// On Vercel (and other serverless/container envs), use @sparticuz/chromium
-// which bundles all required shared libraries. Locally, use the puppeteer-managed Chrome
-// (override with PUPPETEER_EXECUTABLE_PATH when no download is available).
-async function getBrowserOptions() {
-    if (process.env.VERCEL) {
-        const chromium = (await import('@sparticuz/chromium')).default;
-        return {
-            args: chromium.args,
-            executablePath: await chromium.executablePath(),
-            headless: chromium.headless,
-        };
-    }
-    let execPath = process.env.PUPPETEER_EXECUTABLE_PATH;
-    if (!execPath) {
-        const { executablePath } = await import('puppeteer');
-        execPath = executablePath();
-    }
-    return {
-        args: ['--no-sandbox', '--disable-setuid-sandbox'],
-        executablePath: execPath,
-        headless: true,
-    };
-}
-
-const __dirname = dirname(fileURLToPath(import.meta.url));
-const DIST_DIR = join(__dirname, '../dist');
-const PORT = 5179;
-const BASE_URL = `http://localhost:${PORT}`;
+const DIST_DIR = join(dirname(fileURLToPath(import.meta.url)), '../dist');
+const SITE_URL = 'https://johannsebastianba.ch';
+const CONCURRENCY = 4;
+const NOT_FOUND = '/404';
 
 function buildRoutes() {
-    const indexPath = join(DIST_DIR, 'data/index.json');
-    const indexData = JSON.parse(readFileSync(indexPath, 'utf-8'));
-    const chapterRoutes = indexData.chapters.map(c => `/play/${titleToSlug(c.title)}`);
-    return ['/', '/discover', '/story', '/map', '/about', '/concert', '/colophon', ...chapterRoutes];
+    const { chapters } = JSON.parse(readFileSync(join(DIST_DIR, 'data/index.json'), 'utf-8'));
+    const chapterRoutes = chapters.map(c => `/play/${titleToSlug(c.title)}`);
+    return ['/', '/discover', '/story', '/map', '/about', '/concert', '/colophon', ...chapterRoutes, NOT_FOUND];
 }
 
-const ROUTES = buildRoutes();
+function outputPath(route) {
+    if (route === '/') return join(DIST_DIR, 'index.html');
+    if (route === NOT_FOUND) return join(DIST_DIR, '404.html');
+    return join(DIST_DIR, route, 'index.html');
+}
 
-const MIME_TYPES = {
-    '.js': 'application/javascript',
-    '.mjs': 'application/javascript',
-    '.css': 'text/css',
-    '.html': 'text/html; charset=utf-8',
-    '.svg': 'image/svg+xml',
-    '.png': 'image/png',
-    '.webp': 'image/webp',
-    '.jpg': 'image/jpeg',
-    '.jpeg': 'image/jpeg',
-    '.json': 'application/json',
-    '.mp4': 'video/mp4',
-    '.ico': 'image/x-icon',
-    '.woff2': 'font/woff2',
-    '.woff': 'font/woff',
-    '.xml': 'application/xml',
-    '.txt': 'text/plain',
-};
+async function renderRoute(browser, baseUrl, route) {
+    const page = await browser.newPage();
+    const errors = [];
+    try {
+        page.on('pageerror', err => errors.push(err.message));
 
-function startServer() {
-    return new Promise((resolve, reject) => {
-        const server = createServer((req, res) => {
-            let urlPath = req.url.split('?')[0];
-
-            // Decode URL
-            try { urlPath = decodeURIComponent(urlPath); } catch { /* keep the raw path */ }
-
-            // Build candidate paths
-            let filePath = join(DIST_DIR, urlPath);
-
-            // If path is a directory, look for index.html inside
-            if (existsSync(filePath) && statSync(filePath).isDirectory()) {
-                filePath = join(filePath, 'index.html');
-            }
-
-            if (existsSync(filePath) && statSync(filePath).isFile()) {
-                const ext = extname(filePath).toLowerCase();
-                const contentType = MIME_TYPES[ext] || 'application/octet-stream';
-                const content = readFileSync(filePath);
-                res.writeHead(200, { 'Content-Type': contentType });
-                res.end(content);
-            } else {
-                // SPA fallback: serve index.html for unknown paths
-                const indexHtml = readFileSync(join(DIST_DIR, 'index.html'));
-                res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-                res.end(indexHtml);
-            }
+        // Only our own files: YouTube, fonts and analytics do not belong in the snapshot
+        await page.setRequestInterception(true);
+        page.on('request', request => {
+            const isOwn = request.url().startsWith(baseUrl) || request.url().startsWith('data:');
+            return isOwn ? request.continue() : request.abort();
         });
 
-        server.on('error', reject);
-        server.listen(PORT, () => {
-            console.log(`Static server running at ${BASE_URL}`);
-            resolve(server);
-        });
-    });
+        await page.goto(`${baseUrl}${route}`, { waitUntil: 'load', timeout: 30000 });
+
+        // The app has rendered once the head tags of this very route are in place
+        const expected = route === NOT_FOUND
+            ? 'meta[name="robots"][content="noindex"]'
+            : `link[rel="canonical"][href="${SITE_URL}${route}"]`;
+        await page.waitForFunction(
+            (selector, needsLyrics) => document.querySelector(selector)
+                && document.querySelector('#root h1, #root main, #root .whitespace-pre-line')
+                && (!needsLyrics || document.querySelector('.whitespace-pre-line')),
+            { timeout: 20000, polling: 50 },
+            expected,
+            route.startsWith('/play/') || route === '/concert',
+        );
+
+        if (errors.length) throw new Error(errors.join('; '));
+
+        const html = (await page.content()).replaceAll(baseUrl, SITE_URL);
+        const file = outputPath(route);
+        mkdirSync(dirname(file), { recursive: true });
+        writeFileSync(file, html, 'utf-8');
+    } finally {
+        await page.close();
+    }
 }
 
 async function prerender() {
-    const server = await startServer();
+    // Every route starts from the untouched Vite output, not from another prerendered page
+    const shell = readFileSync(join(DIST_DIR, 'index.html'), 'utf-8');
+    if (!shell.includes('<div id="root"></div>')) {
+        throw new Error('dist/index.html is already prerendered; run `vite build` first');
+    }
 
-    const browserOptions = await getBrowserOptions();
-    const browser = await puppeteer.launch(browserOptions);
+    const server = await startServer(DIST_DIR, { shell });
+    const browser = await launchBrowser();
+    const queue = buildRoutes();
+    const total = queue.length;
+    const failures = [];
 
-    let failed = false;
-
-    try {
-        for (const route of ROUTES) {
-            process.stdout.write(`Pre-rendering ${route}... `);
-            const page = await browser.newPage();
-
-            page.on('pageerror', (err) => {
-                process.stdout.write(`\n  ⚠ pageerror: ${err.message}`);
-            });
-
+    const worker = async () => {
+        for (let route = queue.shift(); route; route = queue.shift()) {
             try {
-                await page.goto(`${BASE_URL}${route}`, {
-                    waitUntil: 'load',
-                    timeout: 30000,
-                });
-
-                // Extra wait for React lazy-loaded chunks and Framer Motion
-                await new Promise((r) => setTimeout(r, 3000));
-
-                let html = await page.content();
-
-                // Replace localhost references with the real site URL
-                html = html.replace(new RegExp(`http://localhost:${PORT}`, 'g'), 'https://johannsebastianba.ch');
-
-                const outDir = route === '/' ? DIST_DIR : join(DIST_DIR, route);
-                if (!existsSync(outDir)) mkdirSync(outDir, { recursive: true });
-
-                writeFileSync(join(outDir, 'index.html'), html, 'utf-8');
-                console.log('✓');
+                await renderRoute(browser, server.url, route);
             } catch (err) {
-                console.log(`✗ ${err.message}`);
-                failed = true;
-            } finally {
-                await page.close();
+                failures.push(`${route}: ${err.message}`);
             }
         }
+    };
+
+    try {
+        await Promise.all(Array.from({ length: CONCURRENCY }, worker));
     } finally {
         await browser.close();
         server.close();
     }
 
-    if (failed) {
-        console.warn('\n⚠ Some routes failed to pre-render — check warnings above.');
-    } else {
-        console.log('\n✓ Pre-rendering complete!');
+    if (failures.length) {
+        throw new Error(`${failures.length} of ${total} routes failed:\n${failures.join('\n')}`);
     }
-
+    console.log(`✓ ${total} routes prerendered`);
     generateSitemap();
 }
 
 function generateSitemap() {
-    const SITE_URL = 'https://johannsebastianba.ch';
     const today = new Date().toISOString().split('T')[0];
 
     const staticPages = [
@@ -196,6 +136,6 @@ function generateSitemap() {
 }
 
 prerender().catch((err) => {
-    console.error('Fatal prerender error:', err);
+    console.error('Prerender error:', err.message);
     process.exit(1);
 });

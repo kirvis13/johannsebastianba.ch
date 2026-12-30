@@ -3,8 +3,9 @@ import { Link, Outlet, useLocation } from 'react-router-dom';
 import { Menu, X, Globe, ChevronDown } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { projectConfig } from '../config/project';
+import { titleToSlug } from '../utils/slugify';
 
-const Layout = () => {
+const Layout = ({ currentChapter }) => {
     const { language, setLanguage, availableLanguages, t } = useLanguage();
     const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
     const [langOpen, setLangOpen] = useState(false);
@@ -19,7 +20,9 @@ const Layout = () => {
             ? location.pathname === item.path
             : location.pathname.startsWith('/' + item.path);
 
-    const navTarget = (item) => item.id === 'player' ? '/play/kommt-ihr-toechter' : item.path;
+    // The player link returns to the chapter the viewer was in
+    const playerPath = `/play/${currentChapter ? titleToSlug(currentChapter.title) : 'kommt-ihr-toechter'}`;
+    const navTarget = (item) => item.id === 'player' ? playerPath : item.path;
 
     return (
         <div className="flex flex-col h-screen bg-mp-dark text-mp-text font-sans selection:bg-mp-gold selection:text-mp-dark">
@@ -53,6 +56,8 @@ const Layout = () => {
                     <div className="relative">
                         <button
                             onClick={() => setLangOpen(o => !o)}
+                            aria-label={t('ui.choose_language')}
+                            aria-expanded={langOpen}
                             className="flex items-center space-x-1.5 text-sm uppercase tracking-wider hover:text-mp-gold transition-colors"
                         >
                             <Globe size={16} />
@@ -82,7 +87,7 @@ const Layout = () => {
                     <button
                         onClick={() => setIsMobileNavOpen(true)}
                         className="lg:hidden p-2 hover:bg-white/5 rounded-full transition-colors text-neutral-400 hover:text-white"
-                        aria-label="Open navigation"
+                        aria-label={t('ui.open_navigation')}
                     >
                         <Menu size={22} />
                     </button>
@@ -103,11 +108,11 @@ const Layout = () => {
             )}
 
             {/* Mobile nav drawer — slides from left */}
-            <div className={`fixed top-0 left-0 h-full w-72 bg-mp-darker border-r border-white/10 z-50 transform transition-transform duration-300 ease-in-out ${isMobileNavOpen ? 'translate-x-0' : '-translate-x-full'}`}>
+            <div inert={!isMobileNavOpen} className={`fixed top-0 left-0 h-full w-72 bg-mp-darker border-r border-white/10 z-50 transform transition-transform duration-300 ease-in-out ${isMobileNavOpen ? 'translate-x-0' : '-translate-x-full'}`}>
                 <div className="flex flex-col h-full">
                     <div className="h-16 border-b border-white/10 flex items-center justify-between px-6">
                         <span className="text-mp-gold font-serif tracking-wide">{t('title')}</span>
-                        <button onClick={() => setIsMobileNavOpen(false)} className="hover:text-white transition-colors p-1">
+                        <button onClick={() => setIsMobileNavOpen(false)} aria-label={t('ui.close')} className="hover:text-white transition-colors p-1">
                             <X size={22} />
                         </button>
                     </div>
