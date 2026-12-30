@@ -197,7 +197,7 @@ cuts.build("cuts", worn("set-cuts", bump=1.5, streaks=.55, dirt=.8, splash=.3,
 
 # --- The rock ---------------------------------------------------------------------------------------
 photo = np.asarray(Image.open(kit.download("rock_boulder_dry", "Displacement", "2k", "jpg")).convert("L"), np.float32) / 255
-crag, faces, tones, middles = limestone.massif(relief, photo, cell=.08 if DRAFT else .06)
+crag, faces, tones, middles = limestone.massif(relief, photo, cell=.08)
 city.add_mesh("set-rock", crag + ORIGIN, faces, rock, tints=tones, smooth=True)
 upward = middles[np.cross(crag[faces[:, 1]] - crag[faces[:, 0]], crag[faces[:, 2]] - crag[faces[:, 0]])[:, 2] > 0]
 print("rock", len(faces))
@@ -354,7 +354,7 @@ trim.build("trim", stone)
 
 # --- Three bare crosses: a sign, not a reconstruction ------------------------------------------------
 wood = Mesh()
-for (x, y, tall), heading in zip(((.2, 2.0, 4.0), (-3.9, 2.3, 3.6), (4.1, 2.2, 3.6)), (4, -9, 13)):
+for (x, y, tall), heading in zip(((.2, 2.0, 4.0), (-4.2, 3.2, 3.6), (4.1, 2.2, 3.6)), (4, -9, 13)):
     top = on_rock_top(x, y)
     print("cross stands at", round(top, 1))
     part = Mesh()
@@ -394,10 +394,11 @@ def eye_at(y):
     return ORIGIN + np.array([float(path_x(np.array(y))), y, sample(ground, np.c_[path_x(steps), steps]).mean() + 1.65])
 
 
+kit.haze(30, 700, (.075, .073, .070))
+
 # --- Frames of a walk ---------------------------------------------------------------------------------
 if WALK:
     WALK.mkdir(parents=True, exist_ok=True)
-    kit.haze(30, 700, (.075, .073, .070))
     scene.view_settings.exposure = -.1
     camera.data.type, camera.data.panorama_type, camera.data.shift_y, camera.data.clip_start = "PANO", "EQUIRECTANGULAR", 0, .05
     camera.rotation_euler = (math.pi / 2, 0, -math.pi)  # the middle of the image looks south, at the rock
@@ -419,11 +420,8 @@ scene.render.resolution_x, scene.render.resolution_y = SIZE
 scene.render.filepath = str(city.texture.parent / "scene.png")
 bpy.ops.render.render(write_still=True)
 image = np.asarray(Image.open(scene.render.filepath).convert("RGB")).astype(float) / 255
-away, solid = kit.distance(1500)
 
 h, w = image.shape[:2]
-haze = (1 - np.exp(-np.clip(away * 1500 - 30, 0, None) / 700)) * solid
-image += (np.array([.36, .355, .35]) - image) * haze[..., None]
 grey = image.mean(-1, keepdims=True)
 image = np.clip(grey + (image - grey) * .85, 0, 1)
 image = image + .42 * image * (1 - image) * (image - .27) * 4  # deeper shadows, clearer lights
