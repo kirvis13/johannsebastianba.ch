@@ -45,7 +45,7 @@ def massif(relief, relief_map, cell=.06, seed=5, turn=-.23, finer=True):
     f = zoom(apart.astype(np.float32), step, order=1, grid_mode=False, mode="nearest")
     f = f[:shape[0], :shape[1], :shape[2]]
     f = np.pad(f, [(0, n - m) for n, m in zip(shape, f.shape)], mode="edge")
-    del apart, solid, grid
+    del apart, solid
 
     # Beds: tilted, gently folded, no two equally thick
     X, Y = np.meshgrid(x, y, indexing="ij")
