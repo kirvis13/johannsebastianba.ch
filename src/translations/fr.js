@@ -185,6 +185,33 @@ export default {
                 labels: { golgotha: "Golgotha", wall: "Mur de la ville", towers: "Tours d'Hérode" },
             },
         },
+        walk_player: {
+            open: "Marcher à 360°",
+            there: "Avancer",
+            back: "Revenir",
+            stop: "Arrêter",
+            place: "Position sur le parcours",
+            hint: "Faites glisser pour regarder autour de vous, même en marchant.",
+            keys: "Vidéo à 360 degrés. Regardez autour de vous avec les flèches, avancez ou arrêtez avec la barre d'espace.",
+            loading: "Chargement de la vidéo, {n} %",
+            failed: "La vidéo n'a pas pu être chargée. Touchez « Avancer » pour réessayer.",
+            unsupported: "Cet appareil ne peut pas afficher la vue à 360°.",
+            size: "La vidéo pèse environ 12 Mo par sens de marche et ne se charge qu'à l'ouverture.",
+        },
+        walks: {
+            gethsemane: {
+                alt: "Un sentier entre de vieux oliviers à Gethsémani sous la pleine lune, avec le mur du temple de l'autre côté de la vallée.",
+                caption: "Douze mètres dans le jardin, la nuit. Le lieu et la pente sont des estimations. Arbres, terrasses, murets et sentier sont une évocation. Les étoiles sont placées comme au Ier siècle ; la nuit est plus claire qu'en réalité.",
+            },
+            street: {
+                alt: "Une rue pavée entre des maisons de calcaire enduites, avec des passants, du linge et des échoppes.",
+                caption: "Douze mètres dans une rue entre Pilate et le Golgotha. Aucune rue n'a jamais été mise au jour ici. Seule la pente suit un relevé de 1865. Maisons, passants et vêtements sont une évocation.",
+            },
+            golgotha: {
+                alt: "Un sentier vers un rocher de calcaire portant trois croix vides, sous un ciel sombre et nuageux.",
+                caption: "Douze mètres vers le rocher. Son emplacement, son contour et sa hauteur sont des estimations. Couches de roche, plantes et sentier sont une évocation. Les croix vides sont un signe, pas une reconstitution.",
+            },
+        },
         tradition_label: "Tradition ultérieure",
         certainty: {
             medium: "Lieu : assez certain",

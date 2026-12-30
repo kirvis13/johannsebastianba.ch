@@ -1,6 +1,6 @@
 """Renders seven 360 degree views, 12 m apart, in a street of the Upper City between Pilate and Golgotha (Matthew 27:31-32).
 
-Trial, not shown on the site. The street is an assumption: no street has been excavated here. Its line and width
+Its walk with bystanders is shown on /map (stop 10). The street is an assumption: no street has been excavated here. Its line and width
 come from cityPlan.json, its slope from the survey of 1865, the plots and heights of the houses from render-map.py.
 Doors, windows, plaster, shops and everything on the street are an artist's impression, after finds elsewhere in
 Jerusalem: the low steps follow the excavated stepped street, the stone jars the houses of the Upper City. The

@@ -185,6 +185,33 @@ export default {
                 labels: { golgotha: "Golgotha", wall: "Stadsmuur", towers: "Torens van Herodes" },
             },
         },
+        walk_player: {
+            open: "Loop rond in 360°",
+            there: "Loop",
+            back: "Loop terug",
+            stop: "Stop",
+            place: "Plek op de wandeling",
+            hint: "Sleep om rond te kijken, ook tijdens het lopen.",
+            keys: "360 graden video. Kijk rond met de pijltjestoetsen, loop of stop met de spatiebalk.",
+            loading: "Video laden, {n}%",
+            failed: "De video kon niet worden geladen. Tik op \"Loop\" om het opnieuw te proberen.",
+            unsupported: "Dit apparaat kan het 360°-beeld niet tonen.",
+            size: "De video is ongeveer 12 MB per looprichting en laadt pas als je hem opent.",
+        },
+        walks: {
+            gethsemane: {
+                alt: "Een pad tussen oude olijfbomen in Gethsemane bij volle maan, met de tempelmuur aan de overkant van het dal.",
+                caption: "Twaalf meter door de tuin bij nacht. Plek en helling zijn schattingen. Bomen, terrassen, muurtjes en pad zijn een impressie. De sterren staan zoals in de eerste eeuw; de nacht is lichter dan in het echt.",
+            },
+            street: {
+                alt: "Een geplaveide straat tussen gepleisterde huizen van kalksteen, met omstanders, waslijnen en winkels.",
+                caption: "Twaalf meter door een straat tussen Pilatus en Golgotha. Hier is nooit een straat opgegraven. Alleen de helling volgt een meting uit 1865. Huizen, omstanders en kleding zijn een impressie.",
+            },
+            golgotha: {
+                alt: "Een pad naar een rots van kalksteen met drie lege kruisen, onder een donkere wolkenlucht.",
+                caption: "Twaalf meter naar de rots toe. Plek, omtrek en hoogte zijn schattingen. Steenlagen, planten en pad zijn een impressie. De lege kruisen zijn een teken, geen reconstructie.",
+            },
+        },
         tradition_label: "Latere traditie",
         certainty: {
             medium: "Plek: redelijk zeker",

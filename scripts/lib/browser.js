@@ -14,7 +14,8 @@ export async function launchBrowser() {
     const executablePath = process.env.PUPPETEER_EXECUTABLE_PATH
         || (await import('puppeteer')).executablePath();
     return puppeteer.launch({
-        args: ['--no-sandbox', '--disable-setuid-sandbox'],
+        // SwiftShader: WebGL without a graphics card, for the 360 degree walks
+        args: ['--no-sandbox', '--disable-setuid-sandbox', '--enable-unsafe-swiftshader'],
         executablePath,
         headless: true,
     });

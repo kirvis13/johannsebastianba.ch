@@ -185,6 +185,33 @@ export default {
                 labels: { golgotha: "Golgotha", wall: "City wall", towers: "Towers of Herod" },
             },
         },
+        walk_player: {
+            open: "Walk in 360°",
+            there: "Walk",
+            back: "Walk back",
+            stop: "Stop",
+            place: "Position along the walk",
+            hint: "Drag to look around, also while you walk.",
+            keys: "360 degree video. Look around with the arrow keys, walk or stop with the space bar.",
+            loading: "Loading video, {n}%",
+            failed: "The video could not be loaded. Tap \"Walk\" to try again.",
+            unsupported: "This device cannot show the 360° view.",
+            size: "The video is about 12 MB for each direction and only loads when you open it.",
+        },
+        walks: {
+            gethsemane: {
+                alt: "A path between old olive trees in Gethsemane under a full moon, with the temple wall across the valley.",
+                caption: "Twelve metres through the garden by night. Place and slope are estimates. Trees, terraces, walls and path are an impression. The stars stand as they did in the first century; the night is brighter than in reality.",
+            },
+            street: {
+                alt: "A paved street between plastered limestone houses, with bystanders, washing lines and shops.",
+                caption: "Twelve metres down a street between Pilate and Golgotha. No street has ever been excavated here. Only the slope follows a survey from 1865. Houses, bystanders and clothing are an impression.",
+            },
+            golgotha: {
+                alt: "A path towards a limestone rock with three empty crosses under a dark, clouded sky.",
+                caption: "Twelve metres towards the rock. Its place, outline and height are estimates. Rock layers, plants and path are an impression. The empty crosses are a sign, not a reconstruction.",
+            },
+        },
         tradition_label: "Later tradition",
         certainty: {
             medium: "Location: fairly certain",

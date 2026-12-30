@@ -92,15 +92,15 @@ export const TRADITION_ROUTES = [
 export const STOPS = [
     { id: 1, verses: '26:1-16', place: 'bethany', view: 'overview' },
     { id: 2, verses: '26:17-30', place: 'meal', view: 'overview', route: 'bethanyToCity' },
-    { id: 3, verses: '26:30-46', place: 'gethsemane', view: 'valley', route: 'mealToGethsemane', sceneView: 'gethsemane' },
-    { id: 4, verses: '26:47-56', place: 'gethsemane', view: 'gethsemane', sceneView: 'gethsemane' },
+    { id: 3, verses: '26:30-46', place: 'gethsemane', view: 'valley', route: 'mealToGethsemane', sceneView: 'gethsemane', walk: 'gethsemane' },
+    { id: 4, verses: '26:47-56', place: 'gethsemane', view: 'gethsemane', sceneView: 'gethsemane', walk: 'gethsemane' },
     { id: 5, verses: '26:57-68', place: 'caiaphas', view: 'valley', route: 'gethsemaneToCaiaphas' },
     { id: 6, verses: '26:69-75', place: 'caiaphas', view: 'upperCity' },
     { id: 7, verses: '27:1-10', place: 'temple', extraPlace: 'akeldama', view: 'valley', route: 'judas' },
     { id: 8, verses: '27:11-26', place: 'praetorium', view: 'upperCity', traditionView: 'north', route: 'caiaphasToPilate', sceneView: 'praetorium' },
     { id: 9, verses: '27:26-31', place: 'praetorium', view: 'upperCity', traditionView: 'north', sceneView: 'praetorium' },
-    { id: 10, verses: '27:31-44', place: 'golgotha', view: 'wayOfCross', traditionView: 'north', route: 'pilateToGolgotha' },
-    { id: 11, verses: '27:45-56', place: 'golgotha', view: 'golgotha', traditionView: 'gardenTomb', sceneView: 'golgotha' },
+    { id: 10, verses: '27:31-44', place: 'golgotha', view: 'wayOfCross', traditionView: 'north', route: 'pilateToGolgotha', walk: 'street' },
+    { id: 11, verses: '27:45-56', place: 'golgotha', view: 'golgotha', traditionView: 'gardenTomb', sceneView: 'golgotha', walk: 'golgotha' },
     { id: 12, verses: '27:57-66', place: 'tomb', view: 'golgotha', traditionView: 'gardenTomb', route: 'golgothaToTomb' },
 ];
 

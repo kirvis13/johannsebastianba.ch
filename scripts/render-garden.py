@@ -1,4 +1,4 @@
-"""Renders a 360 degree walk through the garden of Gethsemane by night, at eye level (trial, not on the site).
+"""Renders a 360 degree walk through the garden of Gethsemane by night, at eye level, shown on /map (stops 3 and 4).
 
 Matthew 26:36-46. Twelve metres downhill between old olive trees, with the temple across the Kidron valley.
 The place and the slope come from the city model of render-map.py and are estimates. The trees, terraces, stones and

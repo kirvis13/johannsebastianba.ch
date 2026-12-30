@@ -1,13 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, Play } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Footprints, Play } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import SEO from '../components/SEO';
 import PassionMap from '../components/PassionMap';
 import BachMap from '../components/BachMap';
 import SceneView from '../components/SceneView';
+import WalkView from '../components/WalkView';
 import { PLACES, ROUTES, STOPS } from '../data/passionMap';
 import { SCENE_VIEWS } from '../data/sceneViews';
+import { WALKS } from '../data/walks';
 import { BACH_PLACES, LAYER_COLORS, LEGEND_QUOTES } from '../data/bachMap';
 import { SITE_URL } from '../config/project';
 import { formatText } from '../utils/textFormatter';
@@ -27,7 +29,7 @@ const MapPage = ({ chapters: indexChapters = [] }) => {
     const [showEvidence, setShowEvidence] = useState(false);
     const [showOverview, setShowOverview] = useState(false);
     const [showBachView, setShowBachView] = useState(false);
-    const [showSceneView, setShowSceneView] = useState(false);
+    const [sceneMode, setSceneMode] = useState(null); // null = map, 'still' = oblique image, 'walk' = 360 degree video
 
     const [bachIndex, setBachIndex] = useState(null); // null = whole map
     const bachTextRef = useRef(null);
@@ -37,8 +39,10 @@ const MapPage = ({ chapters: indexChapters = [] }) => {
     const story = t('story_page.chapters').find((c) => c.id === stop.id);
     const text = t('map_page.stops')[stop.id - 1];
     const sceneText = stop.sceneView && t(`map_page.scene_views.${stop.sceneView}`);
-    const inScene = Boolean(showSceneView && stop.sceneView && !showBachView);
-    const onMap = !showBachView && !inScene;
+    const walkText = stop.walk && t(`map_page.walks.${stop.walk}`);
+    const inScene = Boolean(sceneMode === 'still' && stop.sceneView && !showBachView);
+    const inWalk = Boolean(sceneMode === 'walk' && stop.walk && !showBachView);
+    const onMap = !showBachView && !inScene && !inWalk;
     const legend = t('map_page.legend');
     const certainty = PLACES[stop.place].certainty;
     const listenChapter = indexChapters.find((c) => c.id === story.listen_link);
@@ -46,7 +50,7 @@ const MapPage = ({ chapters: indexChapters = [] }) => {
     const goTo = (id) => {
         if (id < 1 || id > STOPS.length) return;
         setShowOverview(false);
-        setShowSceneView(false);
+        setSceneMode(null);
         setShowBachView(false);
         setSearchParams({ scene: String(id) }, { replace: true });
     };
@@ -124,11 +128,14 @@ const MapPage = ({ chapters: indexChapters = [] }) => {
                     <BachMap selected={bachIndex} layers={bachLayers} onSelect={selectBach} />
                 ) : inScene ? (
                     <SceneView view={stop.sceneView} />
+                ) : inWalk ? (
+                    <WalkView walk={stop.walk} />
                 ) : (
                     <PassionMap stop={stop} showTradition={showTradition} showOverview={showOverview} showEvidence={showEvidence} onSelect={goTo} />
                 )}
                 <div className={`absolute top-3 left-3 flex flex-wrap gap-2 ${showBachView ? 'right-14 sm:right-40' : 'right-3'}`}>
-                    {!showBachView && stop.sceneView && toggle(sceneText.button, inScene, () => setShowSceneView((v) => !v))}
+                    {!showBachView && stop.sceneView && toggle(sceneText.button, inScene, () => setSceneMode(inScene ? null : 'still'))}
+                    {!showBachView && stop.walk && toggle(t('map_page.walk_player.open'), inWalk, () => setSceneMode(inWalk ? null : 'walk'))}
                     {onMap && toggle(t('map_page.toggle_overview'), showOverview, () => setShowOverview((v) => !v))}
                     {onMap && toggle(t('map_page.toggle_tradition'), showTradition, () => setShowTradition((v) => !v))}
                     {onMap && toggle(t('map_page.toggle_evidence'), showEvidence, () => setShowEvidence((v) => !v))}
@@ -256,11 +263,25 @@ const MapPage = ({ chapters: indexChapters = [] }) => {
                         {sceneText && (
                             <figure className="space-y-2">
                                 {!inScene && (
-                                    <button onClick={() => setShowSceneView(true)} className="block w-full overflow-hidden rounded-lg border border-white/15 hover:border-mp-gold transition-colors">
+                                    <button onClick={() => setSceneMode('still')} className="block w-full overflow-hidden rounded-lg border border-white/15 hover:border-mp-gold transition-colors">
                                         <img src={SCENE_VIEWS[stop.sceneView].image} alt={sceneText.alt} width="1920" height="1080" loading="lazy" className="w-full h-auto" />
                                     </button>
                                 )}
                                 <figcaption className="text-xs leading-relaxed text-neutral-400">{sceneText.caption}</figcaption>
+                            </figure>
+                        )}
+                        {walkText && (
+                            <figure className="space-y-2">
+                                {!inWalk && (
+                                    <button onClick={() => setSceneMode('walk')} className="group relative block w-full overflow-hidden rounded-lg border border-white/15 hover:border-mp-gold transition-colors">
+                                        <img src={WALKS[stop.walk].poster} alt={walkText.alt} width="960" height="540" loading="lazy" className="w-full h-auto" />
+                                        <span className="absolute left-3 bottom-3 inline-flex items-center gap-2 px-4 py-2 rounded-full bg-mp-darker/85 border border-mp-gold/60 text-mp-gold text-sm group-hover:bg-mp-gold group-hover:text-mp-darker transition-colors">
+                                            <Footprints size={16} />
+                                            {t('map_page.walk_player.open')}
+                                        </span>
+                                    </button>
+                                )}
+                                <figcaption className="text-xs leading-relaxed text-neutral-400">{walkText.caption} {t('map_page.walk_player.size')}</figcaption>
                             </figure>
                         )}
                         {showTradition && text.tradition && (

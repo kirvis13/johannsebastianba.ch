@@ -54,6 +54,7 @@ src/
 │   ├── cityPlan.json        # /map walls, gates, streets and routes, shared with scripts/render-map.py
 │   ├── passionMap.js        # /map places, camera views, labels, extents of the 3D renders
 │   ├── sceneViews.js        # /map oblique 3D images per stop, with label positions
+│   ├── walks.js             # /map 360 degree walks per stop: videos, posters, first viewing direction
 │   └── bachMap.js           # Numbered annotations, layers and German legend quotes on Seutter's map of c. 1730
 ├── components/              # Reusable UI components
 │   ├── DetailsPanel.jsx     # Lyrics / interpretation / trivia display
@@ -63,6 +64,7 @@ src/
 │   ├── PassionMap.jsx       # SVG map over 3D renders, fixed camera views, used on MapPage
 │   ├── BachMap.jsx          # Annotated Seutter map of c. 1730 ("Jerusalem in Bach's day"), pan/zoom, used on MapPage
 │   ├── SceneView.jsx        # Oblique 3D scene image with place names, used on MapPage
+│   ├── WalkView.jsx         # 360 degree walk (video on a WebGL canvas), used on MapPage
 │   ├── MiniPlayer.jsx       # Fragment player used on DiscoverPage
 │   ├── Layout.jsx
 │   ├── SEO.jsx
@@ -86,6 +88,7 @@ src/
     ├── parseLyrics.js       # Splits lyrics into { speaker, content } segments
     ├── mapGeometry.js       # SVG path helpers for PassionMap and BachMap
     ├── useCamera.js         # Animated SVG camera + element size hooks for both maps
+    ├── walkPlayer.js        # Engine behind WalkView: download, looking around, walking there and back
     └── slugify.js           # titleToSlug — single source of truth, also used by scripts/prerender.js
 
 tests/                       # data.test.js + app.test.js (browser)
@@ -98,12 +101,12 @@ scripts/
 ├── render-map.py            # One-off: Blender (bpy) model of the city, renders images/map/{terrain,city,golgotha}.webp
 ├── heights-1865.json        # Ground heights read from the Ordnance Survey of Jerusalem (1865), corrects the terrain in render-map.py
 ├── render-gethsemane.py     # One-off: scene image of Gethsemane by night (stop 3), scanned rocks and ground, reuses the model of render-map.py
-├── render-garden.py        # Trial, not on the site: frames of a 360 degree walk through Gethsemane by night at eye level (--walk), own ground, trees and starry sky of the first century
+├── render-garden.py        # Walk on /map (stops 3 and 4): frames of a 360 degree walk through Gethsemane by night at eye level (--walk), own ground, trees and starry sky of the first century
 ├── olive.py                # Old olive trees for close views, used by render-garden.py
-├── render-golgotha.py       # One-off: scene image of Golgotha in darkness (stop 11), dressed with scanned rocks and plants; --walk renders the frames of a 360 degree walk towards the rock (trial, not on the site)
+├── render-golgotha.py       # One-off: scene image of Golgotha in darkness (stop 11), dressed with scanned rocks and plants; --walk renders the frames of the 360 degree walk towards the rock (on /map, stop 11)
 ├── rock.py                  # The rock of Golgotha as bedded limestone, used by render-golgotha.py
 ├── render-praetorium.py     # One-off: scene image of the square before Herod's palace (stops 8 and 9), Herodian masonry
-├── render-street.py         # Trial, not on the site: seven 360 degree views in an assumed street between Pilate and Golgotha (equirectangular), or the frames of a walk with --walk; --people adds the bystanders
+├── render-street.py         # Walk on /map (stop 10): seven 360 degree views in an assumed street between Pilate and Golgotha (equirectangular), or the frames of a walk with --walk; --people adds the bystanders
 ├── figures.py               # Clothed bystanders for render-street.py --people: MakeHuman bodies (CC0), garments simulated as cloth, one .npz per figure
 ├── scene_kit.py             # Shared by the scene scripts: Poly Haven scans (CC0), masonry, photographed sky
 └── compare-translations.js  # One-off EN-lyrics comparison against scripts/fb-reference.txt
@@ -113,7 +116,7 @@ public/
 │   ├── index.json           # Index of all chapters (metadata + timestamps)
 │   └── details/             # 80 JSON files (part_01.json … part_80.json)
 ├── images/                  # WebP optimized assets
-└── videos/                  # hero.mp4 homepage background
+└── videos/                  # hero.mp4 homepage background, walk-*-{there,back}.mp4 for /map
 ```
 
 ## Internationalization (i18n)
@@ -234,4 +237,5 @@ Total translatable content: ~43,500 words. LLM translation is suitable for all c
 - `textFormatter.jsx` renders markdown-style bold/italic in translation strings (uses `**bold**`, `*italic*`)
 - `/map` follows Matthew only: details from other gospels or later tradition go in a stop's `tradition` text, never in `text`. All coordinates are estimates
 - `LEGEND_QUOTES` in `bachMap.js` are transcribed from the print and stay in German in every language; do not alter them without checking the Library of Congress scan. Points in `bachMap.js` and `map_page.bach.places` share their order
+- A walk on `/map` is 240 frames of 4096x2048 from a scene script (on a rented GPU), encoded per direction at 2880x1440 (H.264, crf 22, max 9 Mbit/s, a keyframe every 24 frames). Phones cannot play a video backwards, hence the separate `back` file
 - `TERRAIN` and `DETAIL_RENDERS` in `passionMap.js` must match the extents in `scripts/render-map.py`; changing `cityPlan.json` means re-rendering. The script stops if a route runs through a house or crosses the wall away from a gate (`--check` tests this without rendering)
