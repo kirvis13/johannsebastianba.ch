@@ -313,73 +313,9 @@ mesh.vertices.foreach_set("co", co.ravel())
 mesh.update()
 
 # --- Masonry on walls and houses, lamps in the city, the fire on the altar -----------------------
-stone = city.stone
-if "set-courses" not in stone.node_tree.nodes:
-    n, link = stone.node_tree.nodes, stone.node_tree.links
-    shader = next(node for node in n if node.type == "BSDF_PRINCIPLED")
-    split, join, add = n.new("ShaderNodeSeparateXYZ"), n.new("ShaderNodeCombineXYZ"), n.new("ShaderNodeMath")
-    link.new(n.new("ShaderNodeNewGeometry").outputs["Position"], split.inputs[0])
-    link.new(split.outputs[0], add.inputs[0])
-    link.new(split.outputs[1], add.inputs[1])
-    link.new(add.outputs[0], join.inputs[0])
-    link.new(split.outputs[2], join.inputs[1])
-    brick = n.new("ShaderNodeTexBrick")
-    brick.name = "set-courses"
-    for key, value in (("Scale", 1), ("Brick Width", 2.6), ("Row Height", 1.1), ("Mortar Size", .07), ("Mortar Smooth", .4)):
-        brick.inputs[key].default_value = value
-    brick.inputs["Color1"].default_value, brick.inputs["Color2"].default_value, brick.inputs["Mortar"].default_value = (1, 1, 1, 1), (.80, .78, .76, 1), (.50, .46, .42, 1)
-    link.new(join.outputs[0], brick.inputs["Vector"])
-    tint = n.new("ShaderNodeMix")
-    tint.data_type, tint.blend_type = "RGBA", "MULTIPLY"
-    tint.inputs[0].default_value = 1
-    link.new(shader.inputs["Base Color"].links[0].from_socket, tint.inputs[6])
-    link.new(brick.outputs["Color"], tint.inputs[7])
-    link.new(tint.outputs[2], shader.inputs["Base Color"])
-
-
-def glow(name, colour, strength):
-    mat = bpy.data.materials.new(name)
-    mat.use_nodes = True
-    shader = next(node for node in mat.node_tree.nodes if node.type == "BSDF_PRINCIPLED")
-    shader.inputs["Base Color"].default_value = (0, 0, 0, 1)
-    shader.inputs["Emission Color"].default_value, shader.inputs["Emission Strength"].default_value = (*colour, 1), strength
-    return mat
-
-
-lamps = []
-for corners in city.houses.v:  # dim oil lamps behind some of the windows that face this way
-    if rng.random() > .16 or corners[4:8, 2].max() - corners[:4, 2].min() < 6:
-        continue
-    k = np.argmax(((corners[[1, 2, 3, 0], :2] + corners[:4, :2]) / 2 - corners[:4, :2].mean(0)) @ -sight)
-    a, b = corners[k], corners[(k + 1) % 4]
-    d = (b - a) / np.linalg.norm(b - a)
-    out = np.array([d[1], -d[0], 0])
-    c = a + (b - a) * rng.uniform(.25, .75) + out * .06
-    c[2] = corners[4:8, 2].max() - rng.uniform(1.9, 2.5)
-    lamps.append([c - d * .35, c + d * .35, c + d * .35 + [0, 0, .9], c - d * .35 + [0, 0, .9]])
-lamps = np.array(lamps).reshape(-1, 3)
-city.add_mesh("set-lamps", lamps, np.arange(len(lamps)).reshape(-1, 4), glow("set-lamp", (1, .50, .16), 60))
-print("lamps", len(lamps) // 4)
-C, ue, un, top = city.C, city.ue, city.un, city.floor
-
-details = city.Boxes()
-GOLD = np.array([.80, .56, .20])
-front = C + ue * -6.3  # the tall open porch of the sanctuary, facing east
-details.add(city.rect(front, ue, un, .5, 13), top, top + 23, GOLD, GOLD)
-details.add(city.rect(front + ue * .1, ue, un, .6, 10.5), top, top + 21, np.array([.05, .035, .02]), GOLD)
-for n in (-22, -11, 11, 22):
-    details.add(city.rect(front + un * n, ue, un, 1.4, 1.8), top, top + 41, city.WHITE * 1.12, city.WHITE)
-details.add(city.rect(front, ue, un, 1.6, 50.5), top + 40.5, top + 42, GOLD, GOLD)
-ne, se = city.ne, city.se  # shallow pilasters on the outside of the porticoes, as on other walls of Herod
-along = (se - ne) / np.linalg.norm(se - ne)
-for d in np.arange(3, np.linalg.norm(se - ne) - 2, 6.4):
-    details.add(city.rect(ne + along * d, along, np.array([-along[1], along[0]]), 1.7, .7), city.MOUNT_Z - .5, city.MOUNT_Z + 12.2, city.LIME * 1.12, city.LIME * 1.1)
-details.build("set-temple", stone)
-altar = C + ue * 9 + un * -5
-fire = bpy.data.objects.new("set-fire", bpy.data.lights.new("set-fire", "POINT"))
-fire.data.energy, fire.data.color, fire.data.shadow_soft_size = 5200, (1, .46, .14), 2.5
-fire.location = (*altar, top + 9)
-scene.collection.objects.link(fire)
+kit.courses()
+kit.city_lamps(sight, rng)
+kit.temple_front()
 
 # --- Moonlight and camera ---------------------------------------------------------------------
 moon = city.sun

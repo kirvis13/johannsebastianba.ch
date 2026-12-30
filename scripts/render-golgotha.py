@@ -82,15 +82,7 @@ rock = worn("set-rock", bump=1.4, streaks=.5, dirt=.8, per_block=False,
             scanned=(("rock_boulder_dry", 3.4, .85, .16), ("worn_rock_natural_01", 1.3, .6, .05)))
 soil = worn("set-soil", bump=1.2, streaks=0, dirt=.3, per_block=False,
             scanned=(("dry_ground_rocks", 2.6, .95, .07), ("rocky_trail", 4.1, .55, .05)))
-for photo_ in [n for n in soil.node_tree.nodes if n.type == "TEX_IMAGE" and "Diffuse" in n.image.filepath]:  # its pebbles are bluish
-    plain, tree = soil.node_tree.nodes.new("ShaderNodeHueSaturation"), soil.node_tree
-    plain.inputs["Saturation"].default_value = .25
-    for target in [out.to_socket for out in photo_.outputs["Color"].links]:
-        tree.links.new(plain.outputs[0], target)
-        if target.node.type == "VECT_MATH":  # worn() divides by the average colour, which is now greyer too
-            mean = np.array(target.node.inputs[1].default_value)
-            target.node.inputs[1].default_value = mean.mean() + .25 * (mean - mean.mean())
-    tree.links.new(photo_.outputs["Color"], plain.inputs["Color"])
+kit.greyed(soil)  # its pebbles are bluish
 timber = worn("set-timber", (.13, .092, .062), streaks=.4, bump=1, dirt=.5, scanned=(("wood_planks_dirt", 1.1, .9, .03),))
 
 bpy.data.objects["houses"].data.materials[0] = worn("set-plaster", bump=.6, streaks=.5, per_block=False, scanned=(("concrete_wall_003", 4.2, .6, .012),))

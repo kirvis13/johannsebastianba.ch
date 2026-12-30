@@ -84,6 +84,8 @@ scripts/
 ├── render-map.py            # One-off: Blender (bpy) model of the city, renders images/map/{terrain,city,golgotha}.webp
 ├── heights-1865.json        # Ground heights read from the Ordnance Survey of Jerusalem (1865), corrects the terrain in render-map.py
 ├── render-gethsemane.py     # One-off: scene image of Gethsemane by night (stop 3), scanned rocks and ground, reuses the model of render-map.py
+├── render-garden.py        # Trial, not on the site: frames of a 360 degree walk through Gethsemane by night at eye level (--walk), own ground, trees and starry sky of the first century
+├── olive.py                # Old olive trees for close views, used by render-garden.py
 ├── render-golgotha.py       # One-off: scene image of Golgotha in darkness (stop 11), dressed with scanned rocks and plants; --walk renders the frames of a 360 degree walk towards the rock (trial, not on the site)
 ├── rock.py                  # The rock of Golgotha as bedded limestone, used by render-golgotha.py
 ├── render-praetorium.py     # One-off: scene image of the square before Herod's palace (stops 8 and 9), Herodian masonry
